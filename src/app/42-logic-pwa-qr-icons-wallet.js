@@ -30,10 +30,15 @@ function pwaUpdToast(w){ let t=document.getElementById("pwaUpd"); if(!t){ t=docu
 function pwaInit(){ if(!PWA_BUILD||!/^https?:$/.test(location.protocol)||!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.addEventListener("controllerchange",() =>{ if(PWA_GO) __miReload(); });
   navigator.serviceWorker.register("sw.js").then((reg) =>{ PWA_REG=reg; env.__pwaReg=reg;
-    const ready=function(w){ if(w&&navigator.serviceWorker.controller) pwaUpdToast(w); };
+    let used=false; ["pointerdown","keydown"].forEach((t) =>{ document.addEventListener(t,() =>{ used=true; },{once:true,capture:true}); });
+    const ready=function(w){ if(w&&navigator.serviceWorker.controller){ pwaUpdToast(w); if(!used) auto(); } };/* cold start: nothing touched yet */
+    /* apply a waiting build by itself only when nothing can be lost: no focused field, no open dialog; state saved first */
+    const auto=function(){ const w=reg.waiting; if(!w||!navigator.serviceWorker.controller||PWA_GO) return; const a=document.activeElement;
+      if(a&&a.matches&&a.matches("input,textarea,select,[contenteditable]")||document.querySelector("dialog[open],[role=dialog].on,#scrim.on")) return;
+      PWA_GO=true; try{ saveNow(); }catch(er){} w.postMessage({type:"SKIP_WAITING"}); };
     if(reg.waiting) ready(reg.waiting);
     reg.addEventListener("updatefound",() =>{ const w=reg.installing; if(w) w.addEventListener("statechange",() =>{ if(w.state==="installed") ready(w); }); });
-    document.addEventListener("visibilitychange",() =>{ if(document.visibilityState==="visible") reg.update().catch(() =>{}); });
+    document.addEventListener("visibilitychange",() =>{ if(document.visibilityState==="visible") reg.update().catch(() =>{}); else auto(); });
     setInterval(() =>{ reg.update().catch(() =>{}); },36e5);
   }).catch((e) =>{ env.__pwaErr=String(e&&e.message||e); }); }
 pwaInit();
