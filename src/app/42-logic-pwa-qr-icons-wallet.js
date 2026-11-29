@@ -27,15 +27,16 @@ function pwaUpdToast(w){ let t=document.getElementById("pwaUpd"); if(!t){ t=docu
       PWA_GO=true; try{ saveNow(); }catch(er){} try{ const h=document.getElementById("homeV"); if(!h||h.hidden) sessionStorage.setItem("cs-skip","1"); }catch(er){}
       const ww=t.__w||(PWA_REG&&PWA_REG.waiting); if(ww) ww.postMessage({type:"SKIP_WAITING"}); setTimeout(() =>{ __miReload(); },3000); }); }
   t.__w=w; render(html`${raw(toastPic("New version ready.")||ico("ui-redo","tico"))}<span>New version ready.</span><button type="button" class="tundo" data-pwareload="1">${raw(ico("ui-redo"))}Reload</button><button type="button" class="tundo pwa-x" data-pwalater="1" aria-label="Later">${raw(ico("ui-close"))}</button>`,t); t.classList.add("on","act"); }
+/* apply a waiting build by itself only when nothing can be lost: no focused field, no open dialog; state saved first */
+let PWA_USED=false; ["pointerdown","keydown"].forEach((t) =>{ document.addEventListener(t,() =>{ PWA_USED=true; },{once:true,capture:true}); });
+function pwaAuto(reg){ const w=reg.waiting; if(!w||!navigator.serviceWorker.controller||PWA_GO) return; const a=document.activeElement;
+  if(a&&a.matches&&a.matches("input,textarea,select,[contenteditable]")||document.querySelector("dialog[open],[role=dialog].on,#scrim.on")) return;
+  PWA_GO=true; try{ saveNow(); }catch(er){} w.postMessage({type:"SKIP_WAITING"}); }
 function pwaInit(){ if(!PWA_BUILD||!/^https?:$/.test(location.protocol)||!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.addEventListener("controllerchange",() =>{ if(PWA_GO) __miReload(); });
   navigator.serviceWorker.register("sw.js").then((reg) =>{ PWA_REG=reg; env.__pwaReg=reg;
-    let used=false; ["pointerdown","keydown"].forEach((t) =>{ document.addEventListener(t,() =>{ used=true; },{once:true,capture:true}); });
-    const ready=function(w){ if(w&&navigator.serviceWorker.controller){ pwaUpdToast(w); if(!used) auto(); } };/* cold start: nothing touched yet */
-    /* apply a waiting build by itself only when nothing can be lost: no focused field, no open dialog; state saved first */
-    const auto=function(){ const w=reg.waiting; if(!w||!navigator.serviceWorker.controller||PWA_GO) return; const a=document.activeElement;
-      if(a&&a.matches&&a.matches("input,textarea,select,[contenteditable]")||document.querySelector("dialog[open],[role=dialog].on,#scrim.on")) return;
-      PWA_GO=true; try{ saveNow(); }catch(er){} w.postMessage({type:"SKIP_WAITING"}); };
+    const ready=function(w){ if(w&&navigator.serviceWorker.controller){ pwaUpdToast(w); if(!PWA_USED) auto(); } };/* cold start: nothing touched yet */
+    const auto=function(){ pwaAuto(reg); };
     if(reg.waiting) ready(reg.waiting);
     reg.addEventListener("updatefound",() =>{ const w=reg.installing; if(w) w.addEventListener("statechange",() =>{ if(w.state==="installed") ready(w); }); });
     document.addEventListener("visibilitychange",() =>{ if(document.visibilityState==="visible") reg.update().catch(() =>{}); else auto(); });
