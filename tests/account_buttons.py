@@ -5,13 +5,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(ROOT + "/tests/prod_parity.py").read().replace("os.path.abspath(__file__)", repr(ROOT + "/tests/prod_parity.py")); exec(src[:src.index("\nR = []")], globals())
 OUT = os.environ.get("SHOTS") or os.path.join(ROOT, "tests", "out", "account_buttons"); os.makedirs(OUT, exist_ok=True)
 T = tempfile.mkdtemp(prefix="acct-"); D = os.path.join(T, "site"); os.mkdir(D)
-def deploy(tag):
-    for n in os.listdir(D):
-        q = os.path.join(D, n); (os.unlink if os.path.islink(q) or os.path.isfile(q) else shutil.rmtree)(q)
-    subprocess.run([sys.executable, ROOT + "/tools/split_dist.py", ROOT + "/index.html", ROOT + "/sw.js", D], check=True, capture_output=True)
-    open(os.path.join(D, "sw.js"), "a").write("\n/* build %s */\n" % tag)
+def deploy(tag):  # built aside, then moved in, so the browser never fetches a half-written sw.js
+    S = os.path.join(T, "stage"); shutil.rmtree(S, ignore_errors=True); os.mkdir(S)
+    subprocess.run([sys.executable, ROOT + "/tools/split_dist.py", ROOT + "/index.html", ROOT + "/sw.js", S], check=True, capture_output=True)
+    open(os.path.join(S, "sw.js"), "a").write("\n/* build %s */\n" % tag)  # a changed byte makes the browser install a new worker
     for n in ("manifest.webmanifest", "_headers", "img", "icons", "vendor", "data"):
-        if os.path.exists(os.path.join(ROOT, n)): os.symlink(os.path.join(ROOT, n), os.path.join(D, n))
+        if os.path.exists(os.path.join(ROOT, n)): os.symlink(os.path.join(ROOT, n), os.path.join(S, n))
+    old = os.path.join(T, "old-%s" % tag); os.rename(D, old); os.rename(S, D)
 bad = 0
 def ok(n, c, i=""):
     global bad; bad += not c; print(("ok   " if c else "FAIL ") + n + ("" if c else "  " + str(i)[:600]))

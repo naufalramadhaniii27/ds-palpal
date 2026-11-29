@@ -28,15 +28,16 @@ function pwaUpdToast(w){ let t=document.getElementById("pwaUpd"); if(!t){ t=docu
       const ww=t.__w||(PWA_REG&&PWA_REG.waiting); if(ww) ww.postMessage({type:"SKIP_WAITING"}); setTimeout(() =>{ __miReload(); },3000); }); }
   t.__w=w; render(html`${raw(toastPic("New version ready.")||ico("ui-redo","tico"))}<span>New version ready.</span><button type="button" class="tundo" data-pwareload="1">${raw(ico("ui-redo"))}Reload</button><button type="button" class="tundo pwa-x" data-pwalater="1" aria-label="Later">${raw(ico("ui-close"))}</button>`,t); t.classList.add("on","act"); }
 /* apply a waiting build by itself only when nothing can be lost: no focused field, no open dialog; state saved first */
-let PWA_USED=false; ["pointerdown","keydown"].forEach((t) =>{ document.addEventListener(t,() =>{ PWA_USED=true; },{once:true,capture:true}); });
-function pwaAuto(reg){ const w=reg.waiting; if(!w||!navigator.serviceWorker.controller||PWA_GO) return; const a=document.activeElement;
+let PWA_USED=false; ["pointerdown","keydown"].forEach((t) =>{ document.addEventListener(t,(e) =>{ if(e.isTrusted) PWA_USED=true; },{capture:true}); });/* the app fires its own events at boot */
+function pwaAuto(reg,iw){ const w=reg.waiting||iw; if(!w||!navigator.serviceWorker.controller||PWA_GO) return; const a=document.activeElement;
   if(a&&a.matches&&a.matches("input,textarea,select,[contenteditable]")||document.querySelector("dialog[open],[role=dialog].on,#scrim.on")) return;
-  PWA_GO=true; try{ saveNow(); }catch(er){} w.postMessage({type:"SKIP_WAITING"}); }
+  PWA_GO=true; try{ saveNow(); }catch(er){} w.postMessage({type:"SKIP_WAITING"});
+  setTimeout(() =>{ if(reg.waiting) PWA_GO=false; },8000); }/* not taken yet: never reload later at a moment the player did not choose */
 function pwaInit(){ if(!PWA_BUILD||!/^https?:$/.test(location.protocol)||!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.addEventListener("controllerchange",() =>{ if(PWA_GO) __miReload(); });
   navigator.serviceWorker.register("sw.js").then((reg) =>{ PWA_REG=reg; env.__pwaReg=reg;
-    const ready=function(w){ if(w&&navigator.serviceWorker.controller){ pwaUpdToast(w); if(!PWA_USED) auto(); } };/* cold start: nothing touched yet */
-    const auto=function(){ pwaAuto(reg); };
+    const ready=function(w){ if(w&&navigator.serviceWorker.controller){ pwaUpdToast(w); if(!PWA_USED){ auto(w); setTimeout(() =>{ if(!PWA_USED) auto(w); },5000); } } };/* cold start: nothing touched yet; again once a loading card is gone */
+    const auto=function(w){ pwaAuto(reg,w); };
     if(reg.waiting) ready(reg.waiting);
     reg.addEventListener("updatefound",() =>{ const w=reg.installing; if(w) w.addEventListener("statechange",() =>{ if(w.state==="installed") ready(w); }); });
     document.addEventListener("visibilitychange",() =>{ if(document.visibilityState==="visible") reg.update().catch(() =>{}); else auto(); });
