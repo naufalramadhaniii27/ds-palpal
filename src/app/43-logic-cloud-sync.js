@@ -1,5 +1,5 @@
-import {lateGet,mgNotice,mgSet,syBaseGet,syBaseSet,syMerge,rEnsure,rGet,rSave} from "./00a-reg-late-ports.js";import {CKEY,FROZEN,KEY,lsGet} from "./04-logic-storage.js";
-import {esc,toast} from "./05-logic-helpers.js";
+import {lateGet,mgNotice,mgSet,syBaseGet,syBaseSet,syMerge,rEnsure,rGet,rSave} from "./00a-reg-late-ports.js";import {CKEY,FROZEN,KEY,lsGet,saveNow} from "./04-logic-storage.js";
+import {ask,esc,toast} from "./05-logic-helpers.js";
 
 import {fixCid,hashS,newId} from "./15c-logic-file-state-compress.js";import {homeCards,rLoad,rSnap} from "./15-logic-roster-backup-files-snapshots.js";
 import {env} from "./00-env.js";
@@ -180,7 +180,9 @@ export function syIcon(){ const on=SY.on&&SY.st!=="off";
   [["#moreBtn",0],[".hhead h1",1]].forEach((p) =>{ const a=document.querySelector(p[0]); if(!a) return; let host=a.parentNode, b=host.querySelector(":scope > .sy-b");
     if(!on){ if(b) b.remove(); return; } if(!b){ b=syBtn(); if(p[1]) a.insertAdjacentElement("afterend",b); else host.insertBefore(b,a); }
     if(b.getAttribute("data-st")===SY.st&&b.firstChild) return; b.setAttribute("data-st",SY.st); b.setAttribute("aria-label","Cloud backup: "+syMsg());
-    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SY_ICO[SY.st]||SY_ICO.ok)+'</svg>'; }); }
+    b.classList.toggle("sy-in",SY.st==="signin"); if(SY.st==="signin") b.setAttribute("aria-label","Sign in again: backup is paused");
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SY_ICO[SY.st]||SY_ICO.ok)+'</svg>'+(SY.st==="signin"?'<span class="sy-int">Sign in</span>':""); });
+  const lo=document.getElementById("logoutBtn"); if(lo) lo.hidden=!SY.me; }
 /* cloud dialog: state, characters in the cloud, recycle bin, versions. Restoring always makes a new character, nothing is overwritten */
 function syOpen(){
  const {w, list, vers}=syOpenStep1();
@@ -212,7 +214,22 @@ function syOpenStep2(w, list, vers){
     if(b.hasAttribute("data-syc")){ const cid=b.getAttribute("data-syc"); syApi("chars/"+encodeURIComponent(cid)+"/versions/"+b.getAttribute("data-rev")).then((v) =>{ return syPicIn(SY.me.id,cid,v.data).then((t) =>{ copy(t,"restored"); }); },() =>{ toast("The cloud cannot be reached now."); }); } });
   list();
 }
-document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("[data-sync]"); if(!b) return; e.preventDefault(); toast(syMsg()); syOpen(); });
+document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("[data-sync]"); if(!b) return; e.preventDefault(); if(SY.st==="signin"){ syLeave(() =>{ location.reload(); }); return; } toast(syMsg()); syOpen(); });
+/* characters whose newest local text the cloud does not hold yet */
+function syUnsynced(){ const sy=syGet(), L=syLocal(); return Object.keys(L).filter((id) =>{ const k=sy.c[id]; return !k||k.h!==L[id].h; }).length; }
+/* saves to the device (IndexedDB) before the page goes away */
+function syLeave(go){ try{ saveNow(); }catch(x){} Promise.resolve(__store.flush?__store.flush():0).catch(() =>{}).then(go); }
+/* Refresh: take a waiting build at once, else just reload; the next page says so */
+function syRefresh(){ const reg=env.__pwaReg; syLeave(() =>{ try{ sessionStorage.setItem("cs-upd","1"); sessionStorage.setItem("cs-skip","1"); }catch(x){}
+    const done=function(){ location.reload(); }; if(!reg){ done(); return; }
+    reg.update().catch(() =>{}).then(() =>{ const w=reg.waiting||reg.installing; if(!w){ done(); return; }
+      navigator.serviceWorker.addEventListener("controllerchange",done,{once:true}); w.postMessage({type:"SKIP_WAITING"}); setTimeout(done,4000); }); }); }
+/* Log out ends the Cloudflare Access session. Characters stay on this device; the sync owner check (sy.u) keeps another account from taking them */
+function syLogout(){ const out=function(){ try{ sessionStorage.removeItem("cs-sync-log"); }catch(x){} SY.on=false; location.assign("/cdn-cgi/access/logout"); },
+    end=function(){ if(syUnsynced()) ask("Some changes are not backed up to the cloud yet. They stay on this device. Log out anyway?","Log out",out); else out(); };
+  syLeave(() =>{ if(!SY.on||!navigator.onLine){ end(); return; } syRun("show"); let n=0; const t=setInterval(() =>{ if(SY.busy&&++n<40) return; clearInterval(t); end(); },200); }); }
+document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("#refreshBtn,#logoutBtn"); if(!b) return; e.preventDefault(); if(env.__moreSet) env.__moreSet(false); (b.id==="refreshBtn"?syRefresh:syLogout)(); });
+try{ if(sessionStorage.getItem("cs-upd")){ sessionStorage.removeItem("cs-upd"); setTimeout(() =>{ toast("Updated to the latest version."); },600); } }catch(x){}
 /* pushes changed small characters while the page closes (keepalive allows about 64 KB) */
 function syFlush(){ if(Date.now()-(SY.fl||0)<1500) return; SY.fl=Date.now(); syLog("flush"); if(!SY.on||SY.mode==="pause"||!navigator.onLine||FROZEN) return; const sy=syGet(), L=syLocal();
   Object.keys(L).forEach((id) =>{ const k=sy.c[id], l=L[id]; if(!k||k.h===l.h||l.text.length>60000) return;
@@ -228,7 +245,7 @@ function syStart(){ if(SY.on||!/^https?:$/.test(location.protocol)||env.__noSync
         new MutationObserver(watch).observe(document.body,{childList:true}); watch(); } },
     () =>{ SY.on=false; });
 }
-env.__sync=SY; env.__syncRun=syRun; env.__syncBanners=syBanners; env.__syncLocal=function(){ const L=syLocal(), o={}; Object.keys(L).forEach((k) =>{ o[k]=L[k].h; }); return o; };
+env.__sync=SY; env.__syncRun=syRun; env.__syUnsynced=syUnsynced; env.__syncBanners=syBanners; env.__syncLocal=function(){ const L=syLocal(), o={}; Object.keys(L).forEach((k) =>{ o[k]=L[k].h; }); return o; };
 /* starts after the builder has loaded: it may store the open character once more while it starts, and that must not look like an edit */
 (function(){ const go=function(){ setTimeout(syStart,800); }; if(env.__deferDone) go(); else { document.addEventListener("bldready",go,{once:true}); setTimeout(() =>{ if(!SY.on) syStart(); },20000); } })();
 

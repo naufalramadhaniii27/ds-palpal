@@ -2,7 +2,7 @@
 .acts .ml{display:none}
 #moreBtn{display:none}
 .more-grp{display:contents}
-.acts>[data-rest="short"]{order:1}.acts>[data-rest="long"]{order:2}.acts>#srchBtn{order:3}.more-grp>#rosterBtn{order:4}.acts>#bldBtn{order:5}.more-grp>#editBtn{order:6}.more-grp>#themeBtn{order:7}.more-grp>#pdfBtn{order:8}.acts>#moreBtn{order:9}
+.acts>[data-rest="short"]{order:1}.acts>[data-rest="long"]{order:2}.acts>#srchBtn{order:3}.more-grp>#rosterBtn{order:4}.acts>#bldBtn{order:5}.more-grp>#editBtn{order:6}.more-grp>#themeBtn{order:7}.more-grp>#pdfBtn{order:8}.more-grp>#refreshBtn,.more-grp>#logoutBtn{order:8}.acts>#moreBtn{order:9}
 .mcamp{display:block;font-size:max(12px,calc(12px*var(--tz,1)));line-height:1.25;color:var(--on-dinas-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcamp:empty{display:none}
 .id-camp{display:flex;align-items:center;gap:6px;margin:-4px 0 10px;font-size:calc(14px*var(--tz,1));font-weight:600;color:var(--muted)}
@@ -323,3 +323,4 @@
 @keyframes v30dsin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.death.on>div{animation:none}}
 
+#refreshBtn,#logoutBtn{min-width:44px!important;min-height:44px!important}

@@ -125,6 +125,8 @@ AREAS = {
         ("images_present", [PY, "tests/images_present.py"]),
         ("audit_play", [PY, "tests/audit_play.py"]),
         ("prod_parity", [PY, "tests/prod_parity.py"]),
+        ("sw_autoupdate", [PY, "tests/sw_autoupdate.py"]),
+        ("account_buttons", [PY, "tests/account_buttons.py"]),
         ("storage_idb", [PY, "tests/storage_idb.py"]),
     ],
     "pdf": [
