@@ -131,3 +131,8 @@ Seen in the builder at Rules edition 2014 with Retromistika on (Sorcerer 7, Mist
 - Gate tidak melihat handler kode di src/builder/12*.js untuk subclass dengan akhiran (2014), contoh Oath of Glory (2014) Aura of Alacrity (+10 Speed lewat 12f-logic-sheet-handlers-movement.js).
 - Akibat: kalimat seperti itu tetap terhitung belum tercakup (positif palsu). Jumlahnya belum diukur.
 - Usul: baca handler yang menyebut nama subclass (2014) sebagai atom per kelas, atau daftarkan lewat reg.
+
+## 2026-12-17, Enspelled Staff: data DMGI tidak lengkap (untuk Data)
+- Logic sudah memberi spell pilihan untuk Enspelled Weapon, Armor, dan Staff (fx-B44), dengan DC dan attack per level spell, dan biaya 1 charge per cast.
+- Baris Enspelled Staff di `src/data/dmgi-magic-items-dmg2024.js` tidak punya `fx.ch` kecuali versi level 6, 7, or 8 spell. Akibat: tiga versi lain tidak punya counter charge di sheet.
+- Teks "This Version" Enspelled Staff (cantrip or level 1 spell) menyebut level 2 or 3. Perlu dicek ke DMG 2024.

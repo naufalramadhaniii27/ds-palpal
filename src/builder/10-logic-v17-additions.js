@@ -107,7 +107,7 @@ function pkOthers(key,re){const mine=B.ch[key]||[],o={};Object.keys(B.ch||{}).fo
 const PK_KINDS={
  lang:function(o,p,cls,plv){return Object.assign(o,{t:"lang",n:p.n||1,from:LANGS,title:p.title||"Language"});/* v63 */},
  cantrip:function(o,p,cls,plv){return Object.assign(o,{t:"multi",n:p.n||1,list:SPELLS.filter((x) =>{if(x[1])return false;if(p.only)return p.only.indexOf(x[0])>=0;return x[3].indexOf(p.list)>=0&&(p.incl||x[0]!=="Minor Illusion")}).map((x) =>{return [x[0],x[11]]}),title:p.title});/* v63: only = a fixed list, incl = Minor Illusion allowed *//* Iron Mind: a choice only when Wisdom saves come from elsewhere */},
- opts:function(o,p,cls,plv){return Object.assign(o,{t:"multi",n:p.n||1,list:p.list||[],title:p.title});/* tp P3e: a fixed list of named options */},
+ opts:function(o,p,cls,plv,pre){return Object.assign(o,{t:"multi",n:p.n||1,list:(pre&&p.mcList)||p.list||[],title:p.title});/* tp P3e: a fixed list of named options. mcList: the list for a multiclass part (Warden Stalwart Spirit adds the saves a first class would already give) */},
  tool:function(o,p,cls,plv){return Object.assign(o,{t:"tool",n:p.n,cats:p.cats,title:p.title||"Tool"});},
  plans:function(o,p,cls,plv){/* v58: Replicate Magic Item plans (EFotA). A plan table opens at its Artificer level, so a level 6 pick reads tables 2 and 6 */
   const pt=genv.EFA_PLANS||{},pm=pkOthers(o.key,/plans$/),pl=[];Object.keys(pt).map(Number).sort((a,b) =>{return a-b}).forEach((tl) =>{if(tl>p.l)return;pt[tl].forEach((r) =>{if(pm[r[0]])return;pl.push([r[0],"Plan from the level "+tl+" table."+(r[1]===1?" Needs attunement.":r[1]===2?" Choose the item with your DM.":"")])})});
@@ -135,7 +135,7 @@ export function pk(p,src,cls,sub,pre){if(p.when&&pkHidden(p,pre))return null;con
  if(p.yc)o.yc=1;if(p.ytx)o.ytx=1;const plv=clsLv(cls||B.cls)||B.level;
  if(p.cond==="wis"&&!wisElse())return null;
  if(p.cond==="minill"&&((spLists()[cls||B.cls])||[]).indexOf("Minor Illusion")<0)return null;/* Improved Illusions: only when Minor Illusion is known already */
- if(Object.prototype.hasOwnProperty.call(PK_KINDS,p.k))return PK_KINDS[p.k](o,p,cls,plv);
+ if(Object.prototype.hasOwnProperty.call(PK_KINDS,p.k))return PK_KINDS[p.k](o,p,cls,plv,pre);
  return o}
 /* v32 RL49: helpers of the new choices */
 function slotMaxOf(cls,lv){const t=(CLASSES[cls]||{}).caster;if(t==="full")return SLOTS_FULL[lv-1].length;if(t==="half")return (lv>=2||(CLASSES[cls]||{}).efa||(CLASSES[cls]||{}).a14)?SLOTS_FULL[Math.ceil(lv/2)-1].length:0;if(t==="pact")return PACT[lv-1][1];return 0}
