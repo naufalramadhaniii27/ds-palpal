@@ -182,7 +182,9 @@ export function syIcon(){ const on=SY.on&&SY.st!=="off";
     if(b.getAttribute("data-st")===SY.st&&b.firstChild) return; b.setAttribute("data-st",SY.st); b.setAttribute("aria-label","Cloud backup: "+syMsg());
     b.classList.toggle("sy-in",SY.st==="signin"); if(SY.st==="signin") b.setAttribute("aria-label","Sign in again: backup is paused");
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(SY_ICO[SY.st]||SY_ICO.ok)+'</svg>'+(SY.st==="signin"?'<span class="sy-int">Sign in</span>':""); });
-  const lo=document.getElementById("logoutBtn"); if(lo) lo.hidden=!SY.me; }
+  syLoShow(); }
+/* Log out shows on the hosted app even when the cloud check failed (an expired Access login is the time it is needed most). Local copies (http, file) have no login */
+function syLoShow(){ const lo=document.getElementById("logoutBtn"); if(lo) lo.hidden=!(SY.me||location.protocol==="https:"); }
 /* cloud dialog: state, characters in the cloud, recycle bin, versions. Restoring always makes a new character, nothing is overwritten */
 function syOpen(){
  const {w, list, vers}=syOpenStep1();
@@ -229,6 +231,7 @@ function syLogout(){ const out=function(){ try{ sessionStorage.removeItem("cs-sy
     end=function(){ if(syUnsynced()) ask("Some changes are not backed up to the cloud yet. They stay on this device. Log out anyway?","Log out",out); else out(); };
   syLeave(() =>{ if(!SY.on||!navigator.onLine){ end(); return; } syRun("show"); let n=0; const t=setInterval(() =>{ if(SY.busy&&++n<40) return; clearInterval(t); end(); },200); }); }
 document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("#refreshBtn,#logoutBtn"); if(!b) return; e.preventDefault(); if(env.__moreSet) env.__moreSet(false); (b.id==="refreshBtn"?syRefresh:syLogout)(); });
+syLoShow();
 try{ if(sessionStorage.getItem("cs-upd")){ sessionStorage.removeItem("cs-upd"); setTimeout(() =>{ toast("Updated to the latest version."); },600); } }catch(x){}
 /* pushes changed small characters while the page closes (keepalive allows about 64 KB) */
 function syFlush(){ if(Date.now()-(SY.fl||0)<1500) return; SY.fl=Date.now(); syLog("flush"); if(!SY.on||SY.mode==="pause"||!navigator.onLine||FROZEN) return; const sy=syGet(), L=syLocal();
