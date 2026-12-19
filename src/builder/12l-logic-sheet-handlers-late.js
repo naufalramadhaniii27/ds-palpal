@@ -26,6 +26,7 @@ function actPut(out,lin,q,it,gg,lab0,txt){const k=q[0],lab=q[1]||lab0,e={k:k,n:l
   if(txt!=null)e.d=txt;else if(q[1]&&q[1]!==it.n){const d=actSec(it.full||it.d,q[1]);if(d)e.d=d}out.push(e)}
 function actFeat(C,B,T,lin,out){(C.features||[]).forEach((g) =>{const gg=g.g,ak=[];(g.items||[]).forEach((it) =>{
    if(it.n==="Maneuvers known"){ak.push(it.n);let re=/\*\*([^*\n]{1,60}?)\.\*\*/g,m;while((m=re.exec(String(it.d||"")))){const L0=T["man|"+m[1]];if(L0)L0.forEach((q) =>{actPut(out,lin,q,it,gg,m[1],actSec(it.d,m[1]))})}return}
+   if(/ table$/.test(it.s||"")&&/^At level \d+: -\.?$/.test(String(it.d||"")))return;/* a class table column with no value yet (Warden 1: Interrupt "-") gives no action */
    let L=null;actKeys(B,gg,it.n).some((k) =>{if(T[k]){L=T[k];return true}return false});if(!L)return;ak.push(it.n);L.forEach((q) =>{actPut(out,lin,q,it,gg,it.n.replace(/^Fighting Style: /,""))})});
   if(ak.length)g.ak=ak;else delete g.ak});}
 function actItems(B,I,Q,out){/* magic items in use (attunement within the limit), from the item text: Magic action, Bonus Action, Reaction */
