@@ -172,6 +172,7 @@ button.ieq.ict[aria-expanded="false"] .chev{transform:rotate(-90deg)}
 :root[data-hdrc] #app .band .more-grp .bb{display:flex!important;width:100%!important;height:48px!important;min-width:0!important;padding:0 12px!important;justify-content:flex-start;align-items:center;gap:14px;border:0!important;background:transparent!important;color:var(--ink)!important;font-family:var(--f-sans);font-weight:600;font-size:calc(16px*var(--tz,1))!important;letter-spacing:0!important;text-transform:none!important;border-radius:4px}
 :root[data-hdrc] #app .band .more-grp .bb:hover,:root[data-hdrc] #app .band .more-grp .bb:focus-visible{background:var(--panel-2)!important}
 :root[data-hdrc] #app .band .more-grp .bb svg{width:20px!important;height:20px!important;margin:0!important;flex:none}
+:root:root #app .band .more-grp .bb[hidden]{display:none!important}/* a hidden menu button (Log out on a local copy, Mini window without support) stays hidden on phones */
 :root[data-hdrc] #app .band .more-grp .txt{display:none!important}
 :root[data-hdrc] #app .band .more-grp .ml{display:inline!important}
 :root[data-hdrc] .band-in{padding:10px 14px;gap:10px}
