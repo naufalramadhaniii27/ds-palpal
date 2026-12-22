@@ -1,5 +1,5 @@
 import {ABN,dieAvg,mod} from "./01-logic-core-helpers.js";
-import {actsTable,bookPages,featDef,genv,weaponDef} from "./00-env.js";
+import {actsTable,bgDef,bookPages,classDef,featDef,genv,weaponDef} from "./00-env.js";
 import {registerSheetGroup,registerSheetRule} from "./12a-logic-sheet-registry.js";
 /* Sheet handlers, part 10 (contract in 12a-logic-sheet-registry.js): the late pass (phase "late") and the closing steps (phase "post").
    The field groups of the fx engine run in one element loop over the active effect entries (loop "late-fx"), one handler per field group,
@@ -22,7 +22,9 @@ function actKeys(B,gg,n){const mm=/^(\w+) \(multiclass \d+\)(?:: (.+))?$/.exec(g
   if(gg==="Feats")return ["feat|"+n];if(/^Species: /.test(gg))return ["sp|"+B.species+"|"+n];if(gg===B.cls)return ["cls|"+B.cls+"|"+n];
   if(B.sub&&gg===B.cls+" Subclass: "+B.sub)return ["sub|"+B.sub+"|"+n];if(mm)return ["cls|"+mm[1]+"|"+n].concat(mm[2]?["sub|"+mm[2]+"|"+n]:[]);
   if(gg==="Eldritch Invocations")return ["inv|"+n];if(gg==="Metamagic Options")return ["meta|"+n];return []}
-function actPut(out,lin,q,it,gg,lab0,txt){const k=q[0],lab=q[1]||lab0,e={k:k,n:lab,f:it.n,g:gg};if(q[3]&&lin.indexOf(q[3])!==0)return;if(q[2])e.u=q[2];
+/* a subclass option that spends Channel Divinity shows those uses even when its ACTS row names none (Path to the Grave, every "Channel Divinity: X" of the 2014 rules) */
+function cdUse(it){return /^Channel Divinity: /.test(it.n)||/\b(?:spend|expend)s? (?:one|a) (?:use of (?:your |this class's )?Channel Divinity|Channel Divinity use)\b/i.test(String(it.full||it.d||""))}
+function actPut(out,lin,q,it,gg,lab0,txt){const k=q[0],lab=q[1]||lab0,e={k:k,n:lab,f:it.n,g:gg};if(q[3]&&lin.indexOf(q[3])!==0)return;if(q[2])e.u=q[2];else if(cdUse(it))e.u="Channel Divinity";
   if(txt!=null)e.d=txt;else if(q[1]&&q[1]!==it.n){const d=actSec(it.full||it.d,q[1]);if(d)e.d=d}out.push(e)}
 function actFeat(C,B,T,lin,out){(C.features||[]).forEach((g) =>{const gg=g.g,ak=[];(g.items||[]).forEach((it) =>{
    if(it.n==="Maneuvers known"){ak.push(it.n);let re=/\*\*([^*\n]{1,60}?)\.\*\*/g,m;while((m=re.exec(String(it.d||"")))){const L0=T["man|"+m[1]];if(L0)L0.forEach((q) =>{actPut(out,lin,q,it,gg,m[1],actSec(it.d,m[1]))})}return}
@@ -255,9 +257,16 @@ registerSheetGroup({id:"edition-2014-book-names",group:"late",phase:"post",order
 /* tpBookMap: name -> tag of the first third party book in WX.src that lists it. Built once per sheet run, not once per feature */
 function tpBookMap(){const W=(genv.WX&&genv.WX.src)||[],M=new Map();for(let i=0;i<W.length;i++){const q=W[i];if(!q.tp)continue;const t=q.tag||q.id;[].concat(q.classes||[],q.subs||[],q.species||[],q.feats||[]).forEach((n) =>{if(!M.has(n))M.set(n,t)})}return M}
 function tpBookOf(n,M){if(M)return M.get(n)||"";return tpBookMap().get(n)||""}
-function tpRelabel(s,M){const m=/^(PHB-20(?:14|24)), (.+?)( \d+| table)?$/.exec(String(s||""));if(!m)return s;M=M||tpBookMap();const tag=tpBookOf(m[2],M)||tpBookOf(m[2].replace(/ \(2014\)$/,""),M);return tag?tag+", "+m[2]+(m[3]||""):s}
-registerSheetGroup({id:"third-party-book-names",group:"late",phase:"post",order:55,reads:["i.feats", "C.features"],writes:["C.features"],
- run:function(ctx){const M=tpBookMap();(ctx.C.features||[]).forEach((g) =>{(g.items||[]).forEach((it) =>{it.s=tpRelabel(it.s,M);const F=g.g==="Feats"&&featDef(it.n,(ctx.i.feats||[]).find((f) =>{return f.n===it.n}));if(F&&F.hb&&/^PHB-20(14|24), /.test(it.s||""))it.s=String(it.s).replace(/^PHB-20(14|24)/,F.hb)})});return ctx.patch()}});
+/* liveBooks: the book of the build's own subclasses and background, name -> tag ("" = the Player's Handbook). It covers the official books too, so Grave Domain is "RHW, Grave Domain 3", not "PHB-2024, Grave Domain 3".
+   Two books can use one name (Necromancer: Arcana Unleashed and Valda's Spire): the book whose feature table is the live one wins, then a book that is on */
+function bookTags(){const o={};((genv.WX&&genv.WX.src)||[]).forEach((q) =>{o[q.id]=q.id==="phb14"?"":q.tag||q.id});return o}
+function subTable(rows){return (rows||[]).map((f) =>{return f[1]}).join("|")}
+function subOwner(B,cls,sub){const live=subTable(((classDef(cls)||{}).subs||{})[sub]),all=(genv.WXS||[]).filter((x) =>{return x.name===sub&&[x.cls].concat(x.alt||[]).indexOf(cls)>=0});return all.find((x) =>{return subTable(x.arr)===live})||all.find((x) =>{return (B.src||{})[x.src]})}
+function liveBooks(B){const tag=bookTags(),own=new Map(),BG=genv.WXBG||{};[{cls:B.cls,sub:B.sub}].concat(B.mc||[]).forEach((m) =>{const x=m.sub&&subOwner(B,m.cls,m.sub);if(x)own.set(m.sub,tag[x.src]||"")});
+ const id=Object.keys(BG).find((k) =>{return BG[k][B.bg]&&BG[k][B.bg]===bgDef(B.bg)});if(id)own.set(B.bg,tag[id]||"");return own}
+function tpRelabel(s,M,own){const m=/^(PHB-20(?:14|24)), (.+?)( \d+| table)?$/.exec(String(s||""));if(!m)return s;M=M||tpBookMap();const tag=own&&own.has(m[2])?own.get(m[2]):tpBookOf(m[2],M)||tpBookOf(m[2].replace(/ \(2014\)$/,""),M);return tag?tag+", "+m[2]+(m[3]||""):s}
+registerSheetGroup({id:"third-party-book-names",group:"late",phase:"post",order:55,reads:["i.B", "i.feats", "C.features"],writes:["C.features"],
+ run:function(ctx){const M=tpBookMap(),own=liveBooks(ctx.i.B);(ctx.C.features||[]).forEach((g) =>{(g.items||[]).forEach((it) =>{it.s=tpRelabel(it.s,M,own);const F=g.g==="Feats"&&featDef(it.n,(ctx.i.feats||[]).find((f) =>{return f.n===it.n}));if(F&&F.hb&&/^PHB-20(14|24), /.test(it.s||""))it.s=String(it.s).replace(/^PHB-20(14|24)/,F.hb)})});return ctx.patch()}});
 registerSheetGroup({id:"pb-add",group:"late",phase:"post",order:60,reads:["q.getPbAdd", "C.pbAdd"],writes:["C.pbAdd"],
  run:function(ctx){const I=ctx.i,Q=ctx.q,C=ctx.C; if(Q.getPbAdd())C.pbAdd=Q.getPbAdd();/* fx engine v5: Proficiency Bonus added by pbAdd entries */
   return ctx.patch()}});
