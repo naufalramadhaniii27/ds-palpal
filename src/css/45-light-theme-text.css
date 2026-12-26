@@ -1,0 +1,15 @@
+/* Light theme: text and controls that were too pale or too dark to read. Each rule names what sits behind it */
+/* cream panels: number fields of the action panels, the typed damage, the plain Speed number, the Undo, Redo and summary buttons of the toast */
+:root[data-theme="light"] .mact-f input{background:rgba(255,255,255,.72);border-color:rgba(90,66,30,.35);color:#2b2117}
+:root[data-theme="light"] .mact-f input::placeholder{color:rgba(43,33,23,.45)}
+:root[data-skin="ddb"][data-theme="light"] :is(.hp-ctrl input,span.bonus,#toast .tundo,#toast .tredo,#toast .tsum){color:#2b2117}
+/* cream panel: the round counter of Combat View */
+:root[data-skin="ddb"][data-theme="light"] .mi-rnd :is(b,.mi-rndr){color:#6b4a12}
+/* dark header: the spell you concentrate on */
+:root[data-skin="ddb"][data-theme="light"] #app#app#app#app .band .conch{color:#f3e6cc!important}
+/* dark banner of a card with art (38-blend-sheet): its title, the close and back buttons, and the pager arrows */
+:root[data-skin="ddb"][data-theme="light"] #sheet.blend:not(.bl-compact) .sh-h>h2{color:#fbf1dc!important}
+:root[data-skin="ddb"][data-theme="light"] #sheet#sheet#sheet#sheet.blend:not(.bl-compact) .sh-h .xbtn,:root[data-skin="ddb"][data-theme="light"] #sheet#sheet#sheet#sheet.blend .swp .swp-b{color:#fbf1dc!important}
+/* cream panel: the green heading of the number block of a card, the total of a breakdown (class colour) */
+:root[data-theme="light"] .dc-ayl .info-h{color:#1c7a45}
+:root[data-theme="light"] .bk-t b{color:color-mix(in srgb,var(--stamp) 52%,#1a1208)}

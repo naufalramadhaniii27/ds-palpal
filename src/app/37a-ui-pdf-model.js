@@ -5,7 +5,7 @@
 import {ABK,ABN} from "./02-data-default-character.js";
 import {gName} from "./03-data-glossary.js";
 import {C,DEF,S,__set_C,__set_S,clsLv} from "./04-logic-storage.js";
-import {atkOn,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
+import {atkOn,dmgMore,dmgShow,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
 import {D,__set_D,derive,fill} from "./06-logic-derivation.js";
 import {env} from "./00-env.js";
 import {langText} from "./08-ui-render-sheet-and-actions.js";
@@ -59,8 +59,10 @@ function pxHitDice(){ const R=(D.res||[]).filter((r) =>{ return r.k==="hd"||/^hd
   if(!R.length) return [D.level+"d"+(C.hitDie||""),String(D.level)];
   const tot=R.map((r) =>{ const d=/d(\d+)/.exec(r.k+" "+(r.n||"")); return r.max+(d?"d"+d[1]:""); }).join(" + ");
   return [tot,String(R.reduce((t,r) =>{ return t+Math.max(0,r.max-num((S.used||{})[r.k],0)); },0))]; }
-function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).map((x) =>{
-  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:String(d.dmg||"")+(a.type?" "+a.type:""), a:a}; }); }
+/* the page has room for a few attacks: an Unarmed Strike without dice (1 + Strength) comes after the weapons */
+function pxPlainFist(a){ return a.n==="Unarmed Strike"&&!/d\d/.test(String(a.die||""))?1:0; }
+function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).sort((p,q) =>{ return pxPlainFist(p[0])-pxPlainFist(q[0]); }).map((x) =>{
+  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:dmgShow(d.dmg||"")+(a.type?" "+a.type:"")+(d.x?" "+dmgMore(d):""), a:a}; }); }
 /* the attack note as printed: no sheet help ("set ... in the builder"), no bonus of +0, and a sentence said twice is said once */
 function pxNoteClean(t){ const seen={}, out=[];
   String(t||"").split(/(?<=\.)\s+/).forEach((x) =>{ const k=x.trim(); if(!k) return;

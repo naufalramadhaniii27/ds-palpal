@@ -57,6 +57,7 @@ import "./33-logic-play-rage-conditions.js";
 import "./34-ui-situations.js";
 import "./34b-ui-combat-effects-modes.js";
 import "./34c-ui-experience-journal-combat-view.js";
+import "./34d-ui-class-actions.js";
 import "./35-ui-combo.js";
 import "./36-ui-printable-sheet.js";
 import "./37-ui-pdf-export-hold-slide-confirm.js";

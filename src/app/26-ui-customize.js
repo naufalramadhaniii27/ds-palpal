@@ -10,7 +10,7 @@ bindLive("cuBtn",{get:function(){return cuBtn;}});
 bindLive("cuDecor",{get:function(){return cuDecor;}});
 bindLive("cuHTML",{get:function(){return cuHTML;}});
 bindLive("cuK",{get:function(){return cuK;}});
-bindLive("cuNm",{get:function(){return cuNm;}});
+bindLive("cuNm",{get:function(){return cuNm;}});bindLive("itNm",{get:function(){return itNm;}});
 bindLive("cuNum",{get:function(){return cuNum;}});
 bindLive("cuOf",{get:function(){return cuOf;}});
 bindLive("cuSave",{get:function(){return cuSave;}});
@@ -23,7 +23,11 @@ bindLive("cuSpeed",{get:function(){return cuSpeed;}});
    "i:<item key or name>": nm, w weight override (lb, each), note. Empty fields are not stored. */
 export function cuK(k){ return S.cust&&typeof S.cust==="object"&&S.cust[k]||null; }
 function cuNum(v){ return v===""||v==null||isNaN(+v)?null:+v; }
-export function cuNm(k,n){ const c=cuK(k); return c&&c.nm?c.nm:n; }
+export function cuNm(k,n){ const c=cuK(k); return c&&c.nm?c.nm:k.slice(0,2)==="a:"?rowNm(n):n; }
+/* an attack row without a name of its own shows the name the player gave its weapon: "Moonfang", "Moonfang (thrown)", "True Strike (Moonfang)" */
+function rowNm(n){ const a=(C.attacks||[]).filter((x) =>{ return x.n===n; })[0], w=String(a&&a.of||n).replace(/ \(thrown\)$/,""), c=cuK("a:"+w), nm=c&&c.nm&&w!==n?c.nm:itNm(w); return nm===w?n:a&&a.sp?a.sp+" ("+nm+")":a&&a.of?n:n.replace(w,nm); }
+/* the name the player gave an item, from the item's own name (Limited Use rows, spell sources) */
+export function itNm(n){ const i=(C.inv||[]).filter((x) =>{ return x.n===n; })[0]; return cuNm("i:"+(i&&i.key||n),n); }
 /* number with a custom bonus or override: adds a line to the breakdown */
 function cuApply(k,parts,tot){ const c=cuK("n:"+k); if(!c) return tot; lateGet("CU0")["n:"+k+"|o"]=tot; const b=cuNum(c.b), o=cuNum(c.o);
   if(b){ parts.push(part("Customize: bonus", b, c.note||"Set with Customize")); tot+=b; }

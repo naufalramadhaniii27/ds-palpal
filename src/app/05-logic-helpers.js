@@ -12,6 +12,12 @@ export function $$(s,r){return Array.prototype.slice.call((r||document).querySel
 export function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,(c) =>{return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 export function rich(t){ return xl_(esc(t).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,(m,k,l) =>{ const key=k.replace(/&#39;/g,"'").replace(/&amp;/g,"&"); if(GLOSS[key]||(lateGet("LIBR")&&lateGet("LIB_RULES")[key])) return '<button type="button" class="lk" data-info="g:'+esc(key)+'">'+(l||k)+'</button>'; const fsp=featSpec(key); return fsp?'<button type="button" class="lk" data-info="'+fsp+'">'+(l||k)+'</button>':(l||k); })); }
 function xl_(h){ return typeof lateGet("xlink")==="function"?xlink(h):h; }
+/* attack damage as shown: without dice (Unarmed Strike: 1 + Strength) it is one number, never below 0. D.atk keeps the sum */
+export function dmgShow(t){ const m=/^(\d+)([+\u2212-])(\d+)$/.exec(String(t)); return m?String(Math.max(0,+m[1]+(m[2]==="+"?1:-1)*+m[3])):String(t); }
+/* dice that join every hit of an attack row (D.atk[i].x: a cantrip cast through the weapon): as shown "+1d6 Radiant", and the whole roll "1d8+4+1d6" for the dice buttons */
+export function dmgMore(d){ return (d&&d.x||[]).map((q) =>{ return "+"+q.d+(q.t?" "+q.t:""); }).join(" "); }
+export function dmgRoll(d){ return [dmgShow(d.dmg)].concat((d.x||[]).map((q) =>{ return q.d; })).join("+"); }
+export function dmgAt(d){ return d&&d.x?' data-dmg="'+esc(dmgRoll(d))+'"':""; }
 export function sg(n){return (n>=0?"+":"\u2212")+Math.abs(n)}
 export function num(v,d){ const n=parseFloat(v); return isNaN(n)?(d||0):n; }
 export function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
@@ -28,8 +34,8 @@ export function toast(msg){ const t=$("#toast"); t.classList.remove("act"); cons
    popovers keep the old fixed position and z-index. The look stays the same: the popover defaults of the browser are reset in 02-hero.css */
 function topLayer(el){ try{ if(el&&el.showPopover&&el.isConnected){ if(!el.hasAttribute("popover")) el.setAttribute("popover","manual"); if(el.matches(":popover-open")) el.hidePopover(); el.showPopover(); } }catch(e){} return el; }
 env.__topLayer=topLayer;
-export function ask(msg,ok,cb,alt){ const w=document.createElement("div"); w.className="ask"; w.setAttribute("role","dialog"); w.setAttribute("aria-modal","true");/* v18: alt = [label, callback] adds a third choice */
-  w.innerHTML='<div class="askb"><p'+(/\n/.test(msg)?' class="askl"':'')+'>'+esc(msg)+'</p><div class="askr'+(alt?' ask3':'')+'"><button type="button" class="btn press" data-no="1">Cancel</button>'+(alt?'<button type="button" class="btn press" data-alt="1">'+esc(alt[0])+'</button>':'')+'<button type="button" class="btn pri press" data-yes="1">'+esc(ok)+'</button></div></div>';
+export function ask(msg,ok,cb,alt,two){ const w=document.createElement("div"); w.className="ask"; w.setAttribute("role","dialog"); w.setAttribute("aria-modal","true");/* v18: alt = [label, callback] adds a third choice. two: only alt and ok, no Cancel (a question that has no way back) */
+  w.innerHTML='<div class="askb"><p'+(/\n/.test(msg)?' class="askl"':'')+'>'+esc(msg)+'</p><div class="askr'+(alt?' ask3':'')+'">'+(two?'':'<button type="button" class="btn press" data-no="1">Cancel</button>')+(alt?'<button type="button" class="btn press" data-alt="1">'+esc(alt[0])+'</button>':'')+'<button type="button" class="btn pri press" data-yes="1">'+esc(ok)+'</button></div></div>';
   const prev=document.activeElement;
   function close(){ w.remove(); document.removeEventListener("keydown",onKey,true); if(prev&&prev.focus) try{prev.focus({preventScroll:true})}catch(e){} }
   function onKey(e){ if(e.key==="Escape"){ e.stopPropagation(); close(); } }

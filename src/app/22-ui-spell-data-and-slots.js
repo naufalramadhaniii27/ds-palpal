@@ -1,5 +1,5 @@
 import {bindLive,lateGet,scOf} from "./00a-reg-late-ports.js";import {C} from "./04-logic-storage.js";
-import {clamp,esc,sg} from "./05-logic-helpers.js";
+import {atkOn,clamp,dmgRoll,esc,sg} from "./05-logic-helpers.js";
 import {D} from "./06-logic-derivation.js";
 import {refreshEntry} from "./12-ui-bottom-sheet-modal.js";
 import {spEffect} from "./21-ui-tabs-pager.js";
@@ -10,6 +10,7 @@ bindLive("dtIcon",{get:function(){return dtIcon;}});
 bindLive("spAreaTxt",{get:function(){return spAreaTxt;}});
 bindLive("spCalc",{get:function(){return spCalc;}});
 bindLive("spFx",{get:function(){return spFx;}});
+bindLive("wpnRows",{get:function(){return wpnRows;}});
 bindLive("spFxBlock",{get:function(){return spFxBlock;}});
 bindLive("spLvRange",{get:function(){return spLvRange;}});
 bindLive("spLvSel",{get:function(){return spLvSel;},set:function(v){spLvSel=v;}});
@@ -35,7 +36,7 @@ function dAdd(a,b,k){ if(!k||!b) return a; const ma=/^(\d+)d(\d+)([+-]\d+)?$/.ex
 function dMul(a,t){ const m=/^(\d+)d(\d+)([+-]\d+)?$/.exec(a); return m&&t>1?(m[1]*t)+"d"+m[2]+(m[3]||""):a; }
 function dPlus(a,v){ if(!v) return a; const m=/^(.*?)([+-]\d+)$/.exec(a); if(m&&/d/.test(m[1])) return m[1]+sg(+m[2]+v); return a+sg(v); }
 /* spCalc: numbers of one spell at slot level lv (default: the spell level) and character level cl. fx from C.spells[] (builder) or SPELL_FX by name */
-export function spFx(x){ return x&&(x.fx||(typeof SPELL_FX!=="undefined"&&SPELL_FX[x.n])||null); }
+export function spFx(x){ const f=x&&(x.fx||(typeof SPELL_FX!=="undefined"&&SPELL_FX[x.n])||null); return f&&!x.fx&&f.wpn==="cast"&&C.rs==="2014"?null:f; }/* the 2014 True Strike has no attack of its own */
 export function spCalc(x,lv,cl,smod){ const f=spFx(x); if(!f) return null;
  const _spCalcStep1=spCalcStep1(x, lv, f, cl);
  const {L, ex, tier, bon}=_spCalcStep1;
@@ -74,8 +75,11 @@ function spDb(x){ if(x.db) return x.db; if(x.fx||x.n!=="Eldritch Blast"||typeof 
 function spAreaTxt(a){ if(!a) return ""; return a[1]+" ft."+(a[0]==="Line"&&a[2]?" x "+a[2]+" ft.":a[0]==="Cylinder"&&a[2]?" x "+a[2]+" ft.":""); }
 export function spRangeH(r,x){ const f=spFx(x), a=f&&f.area; return esc(String(r||"").replace(/ ft$/," ft."))+(a?'<span class="spar">/'+esc(spAreaTxt(a))+arIcon(a[0])+'</span>':''); }
 export function spCompH(cmp,x){ const f=spFx(x), m=(x&&x.mat)||(f&&f.mat); return esc(cmp)+(m&&/M/.test(cmp)?' <span class="spmat">('+esc(m)+')</span>':''); }
+/* a cantrip cast through a weapon (True Strike, Booming Blade): its attack rows, the best damage first. [] for other spells, or when no fitting weapon is equipped */
+function rowAvg(d){ let t=0, m; const re=/([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g, s=dmgRoll(d).replace(/\u2212/g,"-"); while((m=re.exec(s))) t+=m[3]?(m[1]==="-"?-1:1)*(+(m[2]||1))*(+m[3]+1)/2:(m[4]==="-"?-1:1)*(+m[5]); return t; }
+export function wpnRows(x){ const f=spFx(x); if(!f||!f.wpn||x.l) return []; return (C.attacks||[]).map((a,i) =>{ return {a:a,i:i,d:D.atk[i]}; }).filter((r) =>{ return r.a.sp===x.n&&r.d&&atkOn(r.a); }).sort((p,q) =>{ return rowAvg(q.d)-rowAvg(p.d)||q.d.hit-p.d.hit||p.i-q.i; }); }
 /* Effect cell: count x first damage part with icon, or healing, or the old text summary */
-export function spEffH(x,lv){ const c=spCalc(x,lv,D.level,scOf(x).mod); if(c&&c.parts.length){ const p=c.parts[0]; return '<span class="speff dt-'+esc(String(p.t||"").toLowerCase().split(/[^a-z]/)[0])+'">'+(c.n>1?c.n+'× ':'')+esc(p.d)+dtIcon(p.t)+'</span>'; }
+export function spEffH(x,lv){ const w=wpnRows(x)[0]; if(w) return '<span class="speff dt-'+esc(String(w.a.type||"").toLowerCase().split(/[^a-z]/)[0])+'">'+esc(dmgRoll(w.d))+dtIcon(w.a.type)+'</span>'; const c=spCalc(x,lv,D.level,scOf(x).mod); if(c&&c.parts.length){ const p=c.parts[0]; return '<span class="speff dt-'+esc(String(p.t||"").toLowerCase().split(/[^a-z]/)[0])+'">'+(c.n>1?c.n+'× ':'')+esc(p.d)+dtIcon(p.t)+'</span>'; }
   if(c&&c.heal) return '<span class="speff">'+esc(c.heal)+dtIcon("Healing")+'</span>'; return esc(spEffect(x)); }
 /* RU35 no. 2: a Warlock spell is cast with a Pact Magic slot, so its row uses the Pact slot level (Mystic Arcanum keeps its own level) */
 export function spPact(x){ const sc=C.spellcasting||{}; if(!x.l||!sc.pact) return false; if(x.pact!=null) return !!x.pact; if(/Long Rest|At will/.test(x.use||"")) return false; if(C.cls==="Warlock"&&!/\//.test(C.clsLabel||"")) return true; return /^(Warlock|.* Patron)$/.test(String(x.src||""))&&/Warlock/.test(C.clsLabel||""); }/* v31 p95 */
@@ -84,12 +88,14 @@ export function spGrpLv(x){ const sc=C.spellcasting||{}; if(x.itc&&x.itc.lv&&!Ar
 export function spPactLv(){ const p=(C.spellcasting||{}).pact; if(!p) return 0; if(+p.lvl) return +p.lvl; const r=(D.res||[]).filter((q) =>{return q.k==="pact"})[0], m=r&&/level (\d)/.exec(r.n||""); return m?+m[1]:0; }/* v36 p01 */
 export function spRowLv(x){ if(x.itc&&x.itc.lv&&!Array.isArray(x.itc.c)) return x.itc.lv; return spPact(x)?Math.max(x.l,spPactLv()||x.l):x.l; }
 /* v15 Checker: the Lvl control stays inside the slots the character can use. Pact Magic: the Pact level only. Mystic Arcanum and once-per-rest casts: the spell level */
-function spLvRange(x){ const sc=C.spellcasting||{}; if(!x.l) return [0,0]; if(spPact(x)){ const p=Math.max(x.l,spPactLv()||x.l); return [p,p]; } if(/Long Rest|At will/.test(x.use||"")) return [x.l,x.l]; const mx=(sc.slots||[]).length; return [x.l,Math.max(x.l,mx||9)]; }
+function spLvRange(x){ const sc=C.spellcasting||{}; if(!x.l) return [0,0]; if(x.itc&&x.itc.lv){ const c=x.itc.c, v=x.itc.lv; return [v,Array.isArray(c)?v+c[1]-c[0]:v]; }/* an item casts at its own level, or one level more per extra charge */ if(spPact(x)){ const p=Math.max(x.l,spPactLv()||x.l); return [p,p]; } if(/Long Rest|At will/.test(x.use||"")) return [x.l,x.l]; const mx=(sc.slots||[]).length; return [x.l,Math.max(x.l,mx||9)]; }
 export var spLvSel={};
 /* roll panel for healing spells (32e) */
 function spHealPanel(c,x,lv){ const m=env.__martyr; return m&&m.healH?m.healH(c.heal,x.n,x.dur,lv):""; }
+/* a cantrip cast through a weapon adds its dice to the weapon damage */
+function fxHead(c,x){ return !c.parts.length?"Effect":!x.l&&spFx(x).wpn?"Extra damage":"Damage"; }
 function spFxBlock(x,key){ const sc=scOf(x), rg=spLvRange(x), lv=clamp(spLvSel[x.n]!=null?spLvSel[x.n]:spRowLv(x),rg[0],rg[1]), c=spCalc(x,lv,D.level,sc.mod); if(!c||(!c.parts.length&&!c.heal&&!c.n)) return "";
-  let h='<div class="info-h">'+(c.parts.length?"Damage":"Effect")+'</div><div class="spfx">';
+  let h='<div class="info-h">'+fxHead(c,x)+'</div><div class="spfx">';
   if(c.up&&rg[1]>rg[0]) h+='<div class="splv"><button type="button" class="btn press" data-splv="-1" data-spn="'+esc(x.n)+'" data-spb="'+rg[0]+'" data-spt="'+rg[1]+'" aria-label="Lower spell level"'+(c.lv<=rg[0]?' disabled':'')+'>−</button><span>Lvl <b>'+c.lv+'</b></span><button type="button" class="btn press" data-splv="1" data-spn="'+esc(x.n)+'" data-spb="'+rg[0]+'" data-spt="'+rg[1]+'" aria-label="Higher spell level"'+(c.lv>=rg[1]?' disabled':'')+'>+</button></div>';
   else if(x.l) h+='<p class="spfl splvs">Slot level <b>'+c.lv+'</b>'+(spPact(x)?' (Pact Magic)':'')+'</p>';
   if(c.n) h+='<p class="spfl"><b>'+c.n+' '+esc(c.unit)+(c.n>1?'s':'')+'</b>'+(x.l?'':' at character level '+D.level)+', each:</p>';

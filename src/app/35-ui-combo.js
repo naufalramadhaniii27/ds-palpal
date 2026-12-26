@@ -1,6 +1,6 @@
 import {bindLive,pipSync} from "./00a-reg-late-ports.js";import {GLOSS,gl14,x14,x14n} from "./03-data-glossary.js";
 import {C,FROZEN,S,recover,save} from "./04-logic-storage.js";
-import {$,$$,ask,atkOn,esc,num,rich,sg,toast} from "./05-logic-helpers.js";
+import {$,$$,ask,atkOn,dmgMore,dmgRoll,dmgShow,esc,num,rich,sg,toast} from "./05-logic-helpers.js";
 import {D,derive,fill} from "./06-logic-derivation.js";
 import {actOne,actSplit,featAll,renderActions,spellsBy,syncLU} from "./08b-ui-render-summaries-actions.js";import {renderAbilities,renderIdentity,renderSkillsPage,renderTiles,used} from "./08-ui-render-sheet-and-actions.js";import {renderFeat,renderInv} from "./08c-ui-render-inventory-features-notes.js";
 import {syncHP} from "./09-ui-hit-points-playbar-death-saves.js";
@@ -10,9 +10,9 @@ import {mq,setTab} from "./21-ui-tabs-pager.js";
 import {ico,resOf} from "./23-ui-uses-items-coins-rest-spell-dc.js";import {openRest} from "./23d-ui-rest.js";import {renderSpells} from "./23e-ui-spells-dc.js";
 import {openSearch} from "./27-ui-party-search-commands-library.js";import {libOpen} from "./27d-ui-library-search-open.js";
 import {renderExtras} from "./29b-ui-creatures-extras.js";
-import {castDo,ckOf,qOk,quickCast,spAtWill,spCastOpts} from "./32b-logic-play-concentration-casting.js";import {undoMark,undoNow} from "./32-logic-play-undo-actions.js";
+import {castDo,ckOf,qOk,quickCast,spAtWill,spCastOpts} from "./32b-logic-play-concentration-casting.js";import {undoJoin,undoMark,undoNow} from "./32-logic-play-undo-actions.js";
 import {modeFix} from "./33-logic-play-rage-conditions.js";
-import {combatHTML} from "./34c-ui-experience-journal-combat-view.js";import {sitReset} from "./34-ui-situations.js";
+import {combatHTML} from "./34c-ui-experience-journal-combat-view.js";import {castRolls,featUse} from "./34d-ui-class-actions.js";import {sitReset} from "./34-ui-situations.js";
 import {env} from "./00-env.js";
 bindLive("CF0",{get:function(){return CF0;}});
 bindLive("cmbCast",{get:function(){return cmbCast;}});
@@ -61,9 +61,11 @@ function cmbPct(st,f){ const v=st.filter((x) =>{ return x.key||"abr".indexOf(x.s
 let cmbLast="";
 function cmbApa(){ let a=1; featAll().forEach((x) =>{ const n=x.f.n; if(n==="Extra Attack") a=Math.max(a,2); if(n==="Two Extra Attacks") a=Math.max(a,3); if(n==="Three Extra Attacks") a=Math.max(a,4); if(n==="Extra Attack (2)") a=Math.max(a,3); if(n==="Extra Attack (3)") a=Math.max(a,4); if(n==="Thirsting Blade") a=Math.max(a,2); if(n==="Devouring Blade") a=Math.max(a,3); }); return a; }
 function cmbName(i){ const c=Array.isArray(S.combos)?S.combos[i]:null; return (c&&c.n)||"Combo "+(i+1); }
+/* how the attack is made: one attack for a cantrip cast through the weapon, else every attack of the Attack action */
+function cmbHow(a){ const nA=cmbApa(); return a.act?'':'<p>'+(a.sp?'Cast '+esc(a.sp)+': make one attack':nA>1?'Make '+nA+' attacks':'Make one attack')+' with your weapon. Roll to hit, then damage.</p>'; }
 function cmbBody(it){ if(it.o) return actOne(it.o,"");
   if(it.k.indexOf("atk:")===0){ const a=(C.attacks||[])[it.i], d=D.atk[it.i]; if(!a||!d) return ""; const ch=String(a.sub||"").split(/\s*[,•]\s*/).filter(Boolean); if(a.type) ch.unshift(a.type); if(a.range) ch.push(a.range); if(a.m) ch.push("Mastery: "+a.m);
-    const nA=cmbApa(); return '<div class="cmbf-t">'+(!a.act?'Attack \u00b7 ':'')+'<button type="button" class="tx" data-info="w:'+it.i+'">'+esc(a.n)+'</button></div>'+(!a.act?'<p>'+(nA>1?'Make '+nA+' attacks':'Make one attack')+' with your weapon. Roll to hit, then damage.</p>':'')+'<div class="cmbf-st"><span><small>To hit</small><b>'+sg(d.hit)+'</b></span><span><small>Damage</small><b>'+esc(d.dmg)+'</b></span></div><div class="cmbf-ch">'+ch.map((c) =>{ return '<span>'+esc(c)+'</span>'; }).join("")+'</div>'+cmbPills(a); }
+    return '<div class="cmbf-t">'+(!a.act?'Attack \u00b7 ':'')+'<button type="button" class="tx" data-info="w:'+it.i+'">'+esc(a.n)+'</button></div>'+cmbHow(a)+'<div class="cmbf-st"><span><small>To hit</small><b>'+sg(d.hit)+'</b></span><span><small>Damage</small><b>'+esc(dmgShow(d.dmg))+(d.x?' '+esc(dmgMore(d)):'')+'</b></span></div><div class="cmbf-ch">'+ch.map((c) =>{ return '<span>'+esc(c)+'</span>'; }).join("")+'</div>'+cmbPills(a); }
   if(it.k.indexOf("sp:")===0){ const x=(C.spells||[])[it.i]; if(!x) return ""; const ch2=[x.l?"Level "+x.l:"Cantrip",x.r,x.dur,x.sv?"Save: "+x.sv:"",x.conc?"Concentration":""].filter(Boolean);
     return '<div class="cmbf-t"><button type="button" class="tx" data-info="sp:'+it.i+'">'+esc(x.n)+'</button></div><div class="cmbf-ch">'+ch2.map((c) =>{ return '<span>'+esc(c)+'</span>'; }).join("")+'</div>'+(x.sum?'<p>'+rich(x.sum)+'</p>':'')+cmbSlotLk(x,it.i); }
   const {t}=cmbBodyStep1(it);
@@ -97,12 +99,13 @@ function cmbHTMLFn2(by, x, g){ return '<optgroup label="'+esc(g)+'">'+by[g].map(
 function cmbHTMLFn3(f, x){ return '<button type="button" class="noico cmb-chip'+(f&&f.sl===x.sl?' on':'')+(x.dn?' dn':'')+'" data-cmbfoc="'+x.sl+'"><i></i>'+CMB_SH[x.sl]+'</button>'; }
 function cmbUse(sl){ const st=cmbSteps(cmbCI()).filter((x) =>{ return x.sl===sl; })[0]; if(!st||!st.it||st.dn) return; const it=st.it;
   if(it.k.indexOf("sp:")===0){ cmbQuick(it.i); return; }
+  const fu=featUse(it.n); if(fu==="card"){ const o=it.o, x=o.x; if(x){ showEntry({type:"info",spec:"f:"+x.gi+"."+x.fi},true); return; } } else if(fu){ if(fu==="done"){ cmbSetDone(sl,true); undoJoin("Combo: "+it.n); cmbFoc=""; save(); } cmbRe(); return; }/* the feature's own action (34d) */
   let rl=cmbRes(it), spent=""; if(rl.length>1){ const ex=rl.filter((q) =>{ return q.n===it.n; }); if(ex.length===1) rl=ex; }
   if(rl.length===1){ const r=rl[0]; if(used(r.k,r.max)>=r.max){ toast("No uses left of "+r.n+". A rest restores them."); return; } undoMark("Combo: "+it.n); S.used[r.k]=num(S.used[r.k],0)+1; spent=" "+(r.max-S.used[r.k])+" left"; }
   else undoMark("Combo: "+it.n);
   cmbSetDone(sl,true); cmbFoc=""; save(); try{ syncLU(); }catch(er){} toast("Used "+it.n+"."+spent); cmbRe(); }
 function cmbQuick(i){ const x=(C.spells||[])[i]; if(!x) return; if(spAtWill(x)){ castDo(i,"",0); return; } const o=spCastOpts(x), av=o.filter(qOk);
-  if(av.length>=1&&!x.rit&&(av.length===1||!av.some((q) =>{ return q.free; }))){ castDo(i,ckOf(av[0]),av[0].lv); return; } if(!av.length&&!x.rit){ toast("Nothing left to cast "+x.n+" with. A rest restores slots and uses."); return; } showEntry({type:"info",spec:"sp:"+i},true); }
+  if(av.length>=1&&!x.rit&&!castRolls(x)&&(av.length===1||!av.some((q) =>{ return q.free; }))){ castDo(i,ckOf(av[0]),av[0].lv); return; } if(!av.length&&!x.rit){ toast("Nothing left to cast "+x.n+" with. A rest restores slots and uses."); return; } showEntry({type:"info",spec:"sp:"+i},true); }
 function cmbRe(){ try{ const b=$("#sheetBody"); if(sheetMode==="combat"&&b){ const st=b.scrollTop, a=$("#cbAmt"), keep=a&&document.activeElement===a?a.value:null; b.innerHTML=combatHTML(); b.scrollTop=st; if(keep!=null){ const a2=$("#cbAmt"); if(a2){ a2.value=keep; } } } }catch(er){} try{ pipSync(); }catch(er){} }
 function cmbSetDone(sl,v){ S.cdn=S.cdn&&typeof S.cdn==="object"&&!Array.isArray(S.cdn)?S.cdn:{}; if(v) S.cdn[sl]=1; else delete S.cdn[sl]; if(!Object.keys(S.cdn).length) delete S.cdn; }
 function cmbCast(nm){ const ci=cmbCI(); CMB_SL.forEach((s) =>{ if(cmbPick(ci,s[0])==="sp:"+nm){ cmbSetDone(s[0],true); cmbFoc=""; } }); }
@@ -129,7 +132,7 @@ export function cmbPipH(){ try{ let ci=cmbCI(), h='<span class="pp-k">Combo</spa
   CMB_SL.forEach((s) =>{ const key=cmbPick(ci,s[0]); if(!key){ if("mxhf".indexOf(s[0])>=0) return; h+='<div class="pp-cr emp"><span class="pp-cs">'+s[1]+'</span><span class="pp-cn">Not set</span></div>'; return; }
     const it=cmbPool(s[0]).filter((o) =>{ return o.k===key; })[0], dn=cmbDone(s[0]); if(!it){ h+='<div class="pp-cr emp"><span class="pp-cs">'+s[1]+'</span><span class="pp-cn">No longer available</span></div>'; return; }
     let sub="", a=it.k.indexOf("atk:")===0?(C.attacks||[])[it.i]:null, d=a?D.atk[it.i]:null, x=it.k.indexOf("sp:")===0?(C.spells||[])[it.i]:null;
-    if(a&&d) sub=sg(d.hit)+" • "+d.dmg; else if(x) sub=(x.l?"Level "+x.l:"Cantrip")+" • "+(x.r||"");
+    if(a&&d) sub=sg(d.hit)+" • "+dmgRoll(d); else if(x) sub=(x.l?"Level "+x.l:"Cantrip")+" • "+(x.r||"");
     h+='<div class="pp-cr'+(dn?' dn':'')+'"><span class="pp-cs">'+s[1]+'</span><span class="pp-cn">'+esc(it.n)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+(x?'<button type="button" class="pp-cu" data-ppcast="'+it.i+'">Cast</button>':'')+'<button type="button" class="pp-cu" data-ppcdone="'+s[0]+'" aria-pressed="'+dn+'">'+(dn?'Used':'Use')+'</button></div>'; });
   return h+'</div>'; }catch(er){ return ""; } }
 export function cmbPipClick(e){ const b=e.target.closest&&e.target.closest("button"); if(!b) return;

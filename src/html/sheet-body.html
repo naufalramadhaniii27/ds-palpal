@@ -4,7 +4,7 @@
 <div class="app" id="app">
   <header class="band">
     <div class="band-in">
-      <div class="office"><span class="sym" id="bandSym"></span><div><b id="officeName">Character Record</b><span id="officeSub"></span></div></div>
+      <div class="office"><span class="sym" id="bandSym"></span><div><b id="officeName">Character Record</b><span id="officeSub" data-xl-off></span></div></div>
       <div class="mini"><b id="miniName"></b><span id="miniSub"></span><span class="mcamp" id="miniCamp"></span></div>
       <div class="acts">
         <button class="hpchip press" id="hpChip" type="button" aria-label="Hit points, open main page"><b id="hpChipV">40</b><span>HP</span></button>
@@ -56,6 +56,7 @@
               <input id="hpAmt" type="number" inputmode="numeric" min="0" placeholder="0" aria-label="Amount">
               <button class="btn dmg press" type="button" id="dmgBtn">Damage</button>
             </div>
+            <div class="hp-half" id="hpHalf" hidden></div>
             <div class="hp-tmpc"><button type="button" class="tx tmp-l" data-info="g:Temporary Hit Points">Temporary HP</button><span class="stepper tmp-s"><button type="button" data-tmp="-1" aria-label="Decrease temporary HP">−</button><input id="tmpV" class="tmp-in" type="number" inputmode="numeric" min="0" value="0" aria-label="Temporary HP"><button type="button" data-tmp="1" aria-label="Increase temporary HP">+</button></span><button type="button" hidden class="btn tmp-set press" data-tmpset="1" aria-label="Set Temporary HP to the amount typed">Set</button></div>
             <div class="hp-spx"><button type="button" class="btn sm press" data-info="spx:1">Spells cast on you</button></div>
             <div class="death" id="death"><div><div class="death-in">

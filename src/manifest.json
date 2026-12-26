@@ -65,6 +65,7 @@
     "css/42-front-cards.css",
     "css/43-immersive.css",
     "css/44-hotbar.css",
+    "css/45-light-theme-text.css",
     "css/L-builder.css",
     "css/L-dice.css",
     "css/L-learn.css"
@@ -192,6 +193,7 @@
     "app/34-ui-situations.js",
     "app/34b-ui-combat-effects-modes.js",
     "app/34c-ui-experience-journal-combat-view.js",
+    "app/34d-ui-class-actions.js",
     "app/35-ui-combo.js",
     "app/36-ui-printable-sheet.js",
     "app/37a-ui-pdf-model.js",
@@ -846,7 +848,8 @@
     "data/fx-Z1.js",
     "data/fx-Z2.js",
     "data/fx-Z3.js",
-    "data/fx-Z4.js"
+    "data/fx-Z4.js",
+    "data/fx-Z5.js"
    ]
   },
   {
@@ -898,6 +901,7 @@
     "builder/12j-logic-sheet-handlers-features.js",
     "builder/12k-logic-sheet-handlers-spells.js",
     "builder/12l-logic-sheet-handlers-late.js",
+    "builder/12m-logic-sheet-weapon-cantrips.js",
     "builder/12-logic-export-to-sheet.js",
     "builder/13-logic-sources-and-packs.js",
     "builder/13a-logic-pack-registry.js",

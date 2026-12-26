@@ -91,6 +91,7 @@ export const FX_FIELDS={
  attune:"number",
  spAtk:"number",
  spDc:"number",
+ spCast:"object",/* {"Spare the Dying":{ct:"Bonus Action",r:"30 ft"}}: this feature changes how the character casts that spell */
  abDown:"array",
  luBump:"array", srLu:"number", slotConv:"string", convMax:"number",
  offHand:"boolean",

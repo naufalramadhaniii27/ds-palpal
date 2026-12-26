@@ -16,6 +16,8 @@ function undoFix(e){ if(!e||e.A!=null) return; e.A=JSON.stringify(S); e.CA=JSON.
 export function undoMark(lbl,join){ undoTidy(); const now=Date.now(), top=UST[UST.length-1];
   if(join&&top&&top.l===lbl&&top.j&&now-top.t<2000&&!RST.length){ top.t=now; top.A=null; UNDO=top; setTimeout(() =>{ undoFix(top); },0); return; }
   const e={l:lbl,t:now,j:!!join,S:JSON.stringify(S),C:JSON.stringify(C),B:lsGet(lateGet("BKEY"))}; UST.push(e); if(UST.length>UMAX) UST.shift(); RST.length=0; UNDO=e; setTimeout(() =>{ undoFix(e); },0); }
+/* the running step goes on: what follows (a roll after a cast) belongs to the same Undo step */
+export function undoJoin(lbl){ if(UNDO) UNDO.A=null; else undoMark(lbl); }
 export function undoLbl(){ undoTidy(); const u=UST[UST.length-1]; return u?u.l:""; }
 export function toastU(msg){ if(!UNDO){ toast(msg); return; } undoFix(UNDO);/* v21 M3: state right after the action */ const t=$("#toast"); const tk=toastKind(msg); t.innerHTML=ico("toast-"+tk,"tico")+'<span>'+esc(msg)+'</span><button type="button" class="tundo" data-undo="1">'+ico("ui-undo")+'Undo</button>'; t.setAttribute("data-kind",tk); t.classList.add("on","act"); clearTimeout(toastT); __set_toastT(setTimeout(() =>{ t.classList.remove("on","act"); },6000)); }
 /* v21 M3, m1: only the fields the action changed go back. Changes made since (another tab, a condition) stay */

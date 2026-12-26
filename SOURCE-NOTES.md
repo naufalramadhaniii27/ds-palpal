@@ -261,6 +261,28 @@ File di manifest yang belum tercatat di tabel utama. Urutan ikut manifest. Catat
 | fx/23-class-art-data.js | efek | 16.535 |
 | fx/22-home-hero.js | efek | 1.030 |
 | fx/24-class-art.js | efek | 7.217 |
+| app/34d-ui-class-actions.js | UI (aksi satu ketuk: Channel Divinity, Grave Domain, Howl, mantra pada diri sendiri) | 17.341 |
+| css/45-light-theme-text.css | CSS (tulisan yang tak terbaca di tema terang) | 1.554 |
+| data/fx-Z5.js | data (spCast Spare the Dying, Unarmed Strike Lupin) | 1.023 |
+| builder/12m-logic-sheet-weapon-cantrips.js | logic sheet (baris serangan True Strike, Booming Blade, Green-Flame Blade) | 4.573 |
+
+## Aksi yang mengubah sheet (32e, 34, 34d)
+
+- Saklar dan baris damage: satu baris di tabel `SIT` (`app/34`). `f` nama fitur dan `src` buku asalnya, atau `sp` nama mantra. `cost` jatah yang terpakai saat baris menyala, `once` baris mati saat baris damagenya dipakai, `chip` label baris damage, `rs` kapan baris mati (`turn`, `short`, `long`).
+- Panel di kartu fitur: `regActs({panels,acts,needs})` dari `app/32e`. `panels[nama fitur]` memberi HTML (`ma_box`, `ma_b`, `ma_stat`, `ma_rin`), `acts[id]` menjalankan tombol `data-mact`, `needs[id]` daftar dadu yang bisa diketik atau dilempar aplikasi.
+- Mantra yang mengubah sheet sendiri sesudah cast: `castSelf` (selalu diri sendiri, Shield) dan tabel `ONSELF` (bertanya dulu: Aid, Death Ward) di `app/34d`.
+- Fitur yang membagi dua damage: tabel `HALVE`. Mantra yang mengembalikan setengah damage: tabel `DRAIN`.
+- Aid disimpan di `S.aid` (bagian dari `S.hpMod`), jadi tidak bertumpuk dan hilang saat Long Rest.
+- Satu langkah Undo untuk cast dan lemparannya: `undoJoin()` (`app/32`).
+- Tes: `python3 tests/cleric_actions.py`.
+
+## Cantrip yang memakai senjata (12m)
+
+- Field `wpn` di `SPELL_FX`: `"cast"` = senjata apa pun yang dikuasai, serangan dan damage memakai kemampuan spellcasting (True Strike 2024). `1` = serangan melee pada jarak 5 ft dengan kemampuan senjata itu sendiri (Booming Blade, Green-Flame Blade).
+- `builder/12m` menyalin tiap baris senjata yang jadi, lalu menambah baris "True Strike (Rapier)". `of` nama senjatanya (baris ikut kotak Equipped), `sp` nama cantripnya. Dadu berlabel "on a hit" masuk `xdice` dengan `on:1`.
+- `xdice` dengan `on:1` ikut dilempar bersama damage (`D.atk[i].x`, `dmgRoll()` dan `dmgMore()` di `app/05`, atribut `data-dmg` untuk tombol dadu). `xdice` tanpa `on` punya syarat, jadi hanya tertulis di catatan baris.
+- Tab Spells dan kartu mantranya membaca baris itu lewat `wpnRows()` (`app/22`).
+- Tes: `python3 tests/weapon_cantrips.py`.
 
 ## Mesin efek: handler dan registry (SOLID tahap 1)
 
@@ -455,6 +477,7 @@ Nilai angka boleh: angka, `"pb"`, `"halfPb"`, `"lvl"`, `"halfLvl"`, atau kunci k
 | `langs`, `tools`, `weapons`, `armor` | bahasa dan proficiency tetap. Ikut `C.profs` dan proficiency baris serangan | `{tools:["Smith's Tools"]}` |
 | `spells:[[lvl,"A,B"]]`, `spCls` | spell selalu prepared; `spCls` menentukan kemampuan casting (default class entri, atau species) | `{spells:[[1,"Shield"]]}` |
 | `spAtk`, `spDc` (+ `spCls`) | bonus spell attack dan Spell Save DC | Soulbind Chains |
+| `spCast` | `{"Nama Mantra":{ct,r}}`: waktu cast dan jarak mantra itu berubah untuk karakter ini | Circle of Mortality (Spare the Dying, Bonus Action) |
 | `pick:[{k,t,n,title,from,list,cats,cls,school}]` | pilihan di builder. `school` (cantrip) membatasi pilihan ke satu school (mis. Necromancy). Pilihan `multi` bisa mengaktifkan entri lain lewat `when:{key:"gx-k-kind-sumber",val}` (contoh Mask of Civility: tool atau language). `t`: skills, tool, lang, multi, cantrip. Disimpan di `B.ch["gx-"+k+"-"+kind+"-"+sumber]` | `{pick:[{k:"a",t:"skills",n:1,title:"Skill"}]}` |
 | `saveBonusNp` | bonus ke saving throw yang tidak memakai Proficiency Bonus (sheet melewati save yang proficient). Dikirim sebagai `C.saveBonus[{s,v,np:1,t}]`; `06-logic-derivation.js` dan `23-ui-...` membaca `np` | Warmage House of Pawns, Multidiscipline: `{saveBonusNp:"halfPb"}` |
 | `fsPick:1` | (hanya entri `sub`) pilihan Fighting Style feat dari subclass pada level `l`. Kunci `B.ch["sfs"+l]`, tipe `fs`, masuk `allFeats()`. Multiclass: kunci `m<i>:sfs<l>` (dibuat di `mcChoices()`, `14-logic-multiclass-hp-shop.js`) | Warmage House of Knights: `{l:7,fsPick:1}` |

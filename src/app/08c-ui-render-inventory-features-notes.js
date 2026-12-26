@@ -1,4 +1,4 @@
-import {bindLive,clsOfG,coinStrip,coinsNow,ctCap,ctLoad,ctOf,cuNm,featLine,featSpL,ico,invKey,invWeight,itemW,jrnH,lateGet,noteSec,renderDesc,resBoxes,resOf,setOf} from "./00a-reg-late-ports.js";/* Responsibility: the Inventory, Features and Notes pages. Split out of the former single file 08 in SOLID stage 9 (S); runs in the same order as before. */
+import {bindLive,clsOfG,coinStrip,coinsNow,ctCap,ctLoad,ctOf,cuNm,featLine,featNums,featSpL,ico,invKey,invWeight,itemW,jrnH,lateGet,noteSec,renderDesc,resBoxes,resOf,setOf} from "./00a-reg-late-ports.js";/* Responsibility: the Inventory, Features and Notes pages. Split out of the former single file 08 in SOLID stage 9 (S); runs in the same order as before. */
 import {NOTE_FIELDS,gName} from "./03-data-glossary.js";import {C} from "./04-logic-storage.js";import {$,attMaxC,eqOn,esc,fmtW,num} from "./05-logic-helpers.js";import {D,fill} from "./06-logic-derivation.js";import {env} from "./00-env.js";import {aylH,aylSplit,shortX,sumH,sumParse} from "./08b-ui-render-summaries-actions.js";import {qFold} from "./13d-ui-detail-summary.js";bindLive("esArt",{get:function(){return esArt;}});bindLive("renderInv",{get:function(){return renderInv;}});
 bindLive("renderNotes",{get:function(){return renderNotes;}});
 export var invF="all";
@@ -30,7 +30,7 @@ function renderInvStep3(L, row){
   const att=L.map((i,ix) =>{return [i,ix]}).filter((p) =>{ return p[0].att&&eqOn(p[0]); }), need=L.map((i,ix) =>{return [i,ix]}).filter((p) =>{ return p[0].att&&!eqOn(p[0]); });
   let attH="";
   if(L.some((i) =>{return i.att})&&(invF==="all"||invF==="att")){
-    const aM=attMaxC(); attH='<div class="ieq"><b>Attuned Items</b><span>'+Math.min(aM,att.length)+'/'+aM+'</span></div><div class="islots">'+[0,1,2,3].slice(0,aM).map((n) =>{ const p=att[n]; return p?'<button type="button" class="islot on" data-info="it:'+p[1]+'"><b>'+esc(p[0].n)+'</b></button>':'<span class="islot">Empty slot</span>'; }).join("")+'</div>'+
+    const aM=attMaxC(); attH='<div class="ieq"><b>Attuned Items</b><span>'+Math.min(aM,att.length)+'/'+aM+'</span></div><div class="islots">'+[0,1,2,3].slice(0,aM).map((n) =>{ const p=att[n]; return p?'<button type="button" class="islot on" data-info="it:'+p[1]+'"><b>'+esc(cuNm("i:"+invKey(p[0]),p[0].n))+'</b></button>':'<span class="islot">Empty slot</span>'; }).join("")+'</div>'+
       (att.length>aM?'<div class="caution">\u26a0 You are attuned to more than '+aM+' magic items. Only the first '+aM+' in the list work. Unattune the others.</div>':'');
     if(invF==="att") attH+='<div class="ieq"><b>Items Requiring Attunement</b><span>'+need.length+'</span></div>'+(need.length?'<div class="ihead"><span></span><span>Weight</span><span>Qty</span><span>Cost (GP)</span></div>'+need.map((p) =>{return row(p[0],p[1])}).join(""):'<p class="muted dnone">Every item that needs attunement is attuned.</p>');
   }
@@ -79,7 +79,7 @@ function renderFeatFn1(o, q, g,gi){ if(featCat(g.g)!==o[0]) return "";
 function renderFeatFn1Part1(f, g){ return (aylSplit(shortX(f.n,g.g)||f.d||f.full||"",clsOfG(g.g))); }
 /* a front feature card: name, one line (clamped to two), the key numbers, then the action badge and the use boxes, which tick without opening the card. Book page and full text live in the detail */
 function renderFeatFn1Part2(gi, fi, f, from, g, so, q, cs, chip, r, rl){ const cl=clsOfG(g.g), kind=(so&&so.p)||chip.replace(/^1 /,"")||"Passive";
-  return ('<div class="fitem"><h4><button type="button" class="tx" data-info="f:'+gi+'.'+fi+'">'+esc(f.n)+'</button></h4>'+from+'<p class="fline" data-xl-off>'+esc(featLine("",fill(cs.t)))+'</p>'+(so&&so.k.length?sumH(Object.assign({},so,{rest:"",yc:"",o:[],m:[]}),cl):'')+aylH(cs.a,cl)+
+  return ('<div class="fitem"><h4><button type="button" class="tx" data-info="f:'+gi+'.'+fi+'">'+esc(f.n)+'</button></h4>'+from+'<p class="fline" data-xl-off>'+featNums(esc(featLine("",fill(cs.t))),cl)+'</p>'+(so&&so.k.length?sumH(Object.assign({},so,{rest:"",yc:"",o:[],m:[]}),cl):'')+aylH(cs.a,cl)+
     '<div class="fsub" data-xl-off><span class="fkb fk-'+kind.split(" ")[0].toLowerCase()+'">'+esc(kind)+'</span>'+(r?resBoxes(rl):'')+'</div>'+featSpL(g,f)+'</div>'); }
 function renderFeatStep1(){
   const q=featQ.toLowerCase(), groups=(C.features||[]);

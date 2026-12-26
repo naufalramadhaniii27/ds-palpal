@@ -40,21 +40,31 @@ let P=BOOKPG.phb, gg=String(g&&g.g||""), n=f.n, m;
 export function scCls(cl){ const sc=scAdj(C.spellcasting||{}); if(cl&&Array.isArray(sc.by)){ const b=sc.by.filter((q) =>{return q.n===cl})[0]; if(b) return b; } return sc; }
 function clsOfG(g){ const m=/^(\w+)(?: Subclass:| \(multiclass)/.exec(g||""); if(m) return m[1]; return g&&CLS_NAMES.indexOf(g)>=0?g:(C.cls||""); }
 var CLS_NAMES=["Artificer","Barbarian","Bard","Cleric","Druid","Fighter","Monk","Paladin","Ranger","Rogue","Sorcerer","Warlock","Wizard"];
-/* RU36 no. 4: numbers worked out for this character, in bold after the words that name them. Only text, never inside tags */
+/* RU36 no. 4: numbers worked out for this character, in bold after the words that name them. The words can sit inside links (automatic links), so the search runs over
+   the text without its tags, and a number goes in after the tag that closes its last word. A block tag (br, p, li) ends a phrase */
 function featNums(h,cl){
- const {sc, lv, B1, AB, MUL, RX}=featNumsStep1(cl);
-  return String(h).split(/(<[^>]+>)/).map((t, i) => featNumsFn1(RX, lv, AB, sc, MUL, B1, t, i)).join(""); }
-function featNumsFn1(RX, lv, AB, sc, MUL, B1, t,i){ if(i%2) return t;
-    return t.replace(RX,(m,mul,yo,what,cls,ab,div,par,rnd) =>{ let v, sign=false;
-      if(what==="Proficiency Bonus"){ v=D.pb; sign=true; } else if(cls){ v=featNumsFn1Part1(cls, lv); if(!v) return m; } else if(ab){ v=D.mod[AB[ab]]; sign=true; }
-      else if(/save DC/.test(what)){ if(!sc||!sc.dc) return m; v=sc.dc; } else { if(!sc||sc.atk==null) return m; v=sc.atk; sign=true; }
+ const {sc, lv, B1, AB, MUL, RX}=featNumsStep1(cl), T=String(h), {p, at}=plainOf(T), put={};
+  p.replace(DC_RX,(m,a,b,o) =>{ put[at(o+m.length)]=B1("DC "+dcSum(a||b,AB)); return m; });
+  p.replace(RX,function(m){ const o=arguments[arguments.length-2], k=at(o+m.length); if(!put[k]){ const n=featNumsFn1(Array.prototype.slice.call(arguments,1),lv,AB,sc,MUL,B1); if(n) put[k]=n; } return m; });
+  let r="", c=0; Object.keys(put).map(Number).sort((a,b) =>{ return a-b; }).forEach((k) =>{ r+=T.slice(c,k)+put[k]; c=k; }); return r+T.slice(c); }
+/* the text without tags, and at(n): the place in the HTML after its first n letters, past the inline tags that close there */
+function plainOf(T){ const seg=[]; let p="", i=0;
+  T.split(/(<[^>]+>)/).forEach((x) =>{ if(x.charAt(0)==="<"){ if(/^<\/?(?:br|p|li|ul|div|h\d|table|tr|td|summary|details)\b/i.test(x)) p+="\n"; } else if(x){ seg.push([p.length,i,x.length]); p+=x; } i+=x.length; });
+  return {p:p, at:function(n){ let k=T.length; for(let q=0;q<seg.length;q++){ const s=seg[q]; if(n>s[0]&&n<=s[0]+s[2]){ k=s[1]+n-s[0]; break; } } let m; while((m=/^<\/(?:button|a|b|strong|em|i|span|small)>/.exec(T.slice(k,k+12)))) k+=m[0].length; return k; }}; }
+/* a save DC written as a sum ("DC 8 plus your Constitution modifier plus your Proficiency Bonus") gets its number. Two abilities: the higher one */
+const DC_AB="(?:your |the )?((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: or (?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma))?) modifier", DC_PB="(?:your |the )?(?:Proficiency Bonus|PB\\b)", DC_AND="(?: \\+ |,? plus | and )";
+const DC_RX=new RegExp("\\bDC (?:is |= |equals |equal to |of )?8"+DC_AND+"(?:"+DC_AB+DC_AND+DC_PB+"|"+DC_PB+DC_AND+DC_AB+")(?! \\()","gi");
+function dcSum(abs,AB){ return 8+D.pb+Math.max.apply(null,abs.split(" or ").map((n) =>{ return D.mod[AB[n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()]]||0; })); }
+/* the number for one phrase: g = the groups of RX. "" when the character has no such number */
+function featNumsFn1(g, lv, AB, sc, MUL, B1){ const [mul,,what,cls,ab,div,par,rnd]=g; let v, sign=false;
+      if(what==="Proficiency Bonus"){ v=D.pb; sign=true; } else if(cls){ v=featNumsFn1Part1(cls, lv); if(!v) return ""; } else if(ab){ v=D.mod[AB[ab]]; sign=true; }
+      else if(/save DC/.test(what)){ if(!sc||!sc.dc) return ""; v=sc.dc; } else { if(!sc||sc.atk==null) return ""; v=sc.atk; sign=true; }
       const up=featNumsFn1Part2(par, rnd), mn=/minimum(?: of)? ([+-]?\d+|once|one|two)/.exec(par||""); if(mn) mn[1]={once:1,one:1,two:2}[mn[1]]||mn[1];
       if(mul) v=v*MUL[mul]; if(div) v=v/(+div); if(v!==Math.floor(v)) v=up?Math.ceil(v):Math.floor(v); if(mn) v=Math.max(v,+mn[1]);
-      return featNumsFn1Part3(m, B1, sign, mul, div, v, what); });
-  }
+      return featNumsFn1Part3(B1, sign, mul, div, v, what); }
 function featNumsFn1Part1(cls, lv){ return (cls==="character"?D.level:(lv[cls]||0)); }
 function featNumsFn1Part2(par, rnd){ return (/round(?:ed)? up/.test(par||"")||rnd==="up"); }
-function featNumsFn1Part3(m, B1, sign, mul, div, v, what){ return (m+B1(sign&&!mul&&!div?sg(v):(sign&&v>0&&what==="Proficiency Bonus"?"+"+v:v))); }
+function featNumsFn1Part3(B1, sign, mul, div, v, what){ return (B1(sign&&!mul&&!div?sg(v):(sign&&v>0&&what==="Proficiency Bonus"?"+"+v:v))); }
 function featNumsStep1(cl){
 const sc=scCls(cl), lv=clsLvls(), B1=function(v){ return ' (<b class="fnum">'+v+'</b>)'; }, AB={Strength:"STR",Dexterity:"DEX",Constitution:"CON",Intelligence:"INT",Wisdom:"WIS",Charisma:"CHA"}, MUL={twice:2,"three times":3,"four times":4,"five times":5,"ten times":10,half:0.5};
   const RX=/\b(?:(twice|three times|four times|five times|ten times|half) )?([Yy]our) (Proficiency Bonus|(Barbarian|Bard|Cleric|Druid|Fighter|Monk|Paladin|Ranger|Rogue|Sorcerer|Warlock|Wizard|character) level|(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) modifier|spell save DC|spell attack (?:modifier|bonus))(?: divided by (\d+))?((?: \((?:round(?:ed)? (?:up|down)|minimum(?: of)? (?:[+-]?\d+|once|one|two)[^)]*)\))*)(?:,? rounded (up|down))?(?! \()/g;

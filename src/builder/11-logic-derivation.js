@@ -162,7 +162,7 @@ export function keepResKeys(C){try{const st=sheetState(),P=st&&st.C;
 function mlIsWep(n){n=String(n||"");if(WEAPONS[baseOf(n).b])return true;const t=/^(.+) \(thrown\)$/.exec(n);if(t&&WEAPONS[baseOf(t[1]).b])return true;const pm=/\(([^)]+)\)/.exec(n);return !!(pm&&WEAPONS[pm[1]])}
 function mlAttacks(P,C,out,SM){
  const newA={};(C.attacks||[]).forEach((a) =>{if(a&&a.n)newA[a.n]=1});
- (P.attacks||[]).forEach((a) =>{if(!a||!a.n||newA[a.n])return;if(a.n==="Unarmed Strike"||mlIsWep(a.n)||SM[a.n])return;out.attacks.push(a.n)});}
+ (P.attacks||[]).forEach((a) =>{if(!a||!a.n||newA[a.n]||a.of)return;/* of: a row the builder made from a weapon (Pole Strike, True Strike) */if(a.n==="Unarmed Strike"||mlIsWep(a.n)||SM[a.n])return;out.attacks.push(a.n)});}
 function mlRes(P,C,out){
  const known={"Luck Points":1,"Hit Dice":1};Object.keys(CLASSES).forEach((c) =>{const k=CLASSES[c];(k.res||[]).forEach((r) =>{known[r.n]=1});Object.keys(k.resSub||{}).forEach((s) =>{(k.resSub[s]||[]).forEach((r) =>{known[r.n]=1})})});
  const newR={};(C.res||[]).forEach((r) =>{if(r&&r.n)newR[r.n]=1});

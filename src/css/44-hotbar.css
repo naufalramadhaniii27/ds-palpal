@@ -7,7 +7,8 @@ html.xhot-on .vbar::after{content:"";position:absolute;right:0;bottom:100%;width
 :root[data-theme="light"] .xhot-i{border-color:var(--line);background:var(--panel)}
 :root[data-hc] .xhot-i{border-color:currentColor;background:var(--panel)}
 .xhot-i .xhot-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.xhot-i b{font-variant-numeric:tabular-nums}
+.xhot-i b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.xhot-i[data-info]{max-width:200px}
 .xhot-i:active{transform:scale(.96)}
 .xhot-i:focus-visible,.qfab button:focus-visible{outline:3px solid var(--acc,#e2aa4c);outline-offset:2px}
 @media (max-width:759px){html.xhot-on #p-main,html.xhot-on #p-skills,html.xhot-on .detail>.panels>.panel{padding-bottom:max(156px,calc(var(--hb-b,0px) + 12px))}}
