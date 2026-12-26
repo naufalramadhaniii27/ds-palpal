@@ -5950,7 +5950,7 @@
    "import": true,
    "names": [
     "atkOn",
-    "dmgMore",
+    "dmgRoll",
     "dmgShow",
     "eqOn",
     "senseList"

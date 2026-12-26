@@ -5,7 +5,7 @@
 import {ABK,ABN} from "./02-data-default-character.js";
 import {gName} from "./03-data-glossary.js";
 import {C,DEF,S,__set_C,__set_S,clsLv} from "./04-logic-storage.js";
-import {atkOn,dmgMore,dmgShow,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
+import {atkOn,dmgRoll,dmgShow,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
 import {D,__set_D,derive,fill} from "./06-logic-derivation.js";
 import {env} from "./00-env.js";
 import {langText} from "./08-ui-render-sheet-and-actions.js";
@@ -62,15 +62,16 @@ function pxHitDice(){ const R=(D.res||[]).filter((r) =>{ return r.k==="hd"||/^hd
 /* the page has room for a few attacks: an Unarmed Strike without dice (1 + Strength) comes after the weapons */
 function pxPlainFist(a){ return a.n==="Unarmed Strike"&&!/d\d/.test(String(a.die||""))?1:0; }
 function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).sort((p,q) =>{ return pxPlainFist(p[0])-pxPlainFist(q[0]); }).map((x) =>{
-  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:dmgShow(d.dmg||"")+(a.type?" "+a.type:"")+(d.x?" "+dmgMore(d):""), a:a}; }); }
+  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:(d.x?dmgRoll(d):dmgShow(d.dmg||""))+(a.type?" "+a.type:""), a:a}; }); }
 /* the attack note as printed: no sheet help ("set ... in the builder"), no bonus of +0, and a sentence said twice is said once */
 function pxNoteClean(t){ const seen={}, out=[];
   String(t||"").split(/(?<=\.)\s+/).forEach((x) =>{ const k=x.trim(); if(!k) return;
     if(/\bin the builder\b|\bnot applied\b|\badds \+0\b/i.test(k)) return;
     if(seen[k]) return; seen[k]=1; out.push(k); });
   return out.join(" "); }
-function pxAtkNotes(W){ return W.filter((w) =>{ return w.a.m||w.a.note||w.a.range; }).map((w) =>{
-  return "**"+w.n+".** "+[w.a.range,pxNoteClean(w.a.note)].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
+/* one cantrip through two weapons says its rule once: the later rows keep only their range */
+function pxAtkNotes(W){ const said={}; return W.filter((w) =>{ return w.a.m||w.a.note||w.a.range; }).map((w) =>{ const nt=pxNoteClean(w.a.note), k=w.a.sp&&w.a.sp+nt, again=k&&said[k]; if(k) said[k]=1;
+  return "**"+w.n+".** "+[w.a.range,again?"":nt].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
 /* the rows the Actions tab shows under the weapons: extra damage (Sneak Attack, Divine Smite, Breath Weapon), save cantrips, active modes, once-per-turn dice */
 function pxXdNotes(){ const noIco=(h) =>{ return pxPlain(String(h||"").replace(/<svg[\s\S]*?<\/svg>/g,"")); };
   const xd=(C.xdmg||[]).map((x) =>{ return "**"+pxPlain(x.n)+".** "+[String(x.dmg||"")+(x.type?" "+x.type:""),x.save?x.save+" save, DC "+x.dc:""].filter(Boolean).join(", "); });
