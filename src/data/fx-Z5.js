@@ -5,5 +5,5 @@ DataEnv.slot.GX=DataEnv.slot.GX||{};GX.sub=GX.sub||{};GX.species=GX.species||{};
 (function(){
  function add(reg,n,e){reg[n]=(reg[n]||[]).concat(e)}
  add(GX.sub,"Grave Domain",[{l:3,n:"Circle of Mortality",spCast:{"Spare the Dying":{ct:"Bonus Action"}}}]);
- add(GX.species,"Lupin",[{l:1,n:"Feral Pounce",dieReplace:{when:"unarmed",t:"Slashing",note:"Feral Pounce: once per turn, a hit as part of the Attack action can deal damage and also Shove."}}]);
+ add(GX.species,"Lupin",[{l:1,n:"Feral Pounce",dieReplace:[{when:"unarmed",t:"Slashing",note:"Feral Pounce: once per turn, a hit as part of the Attack action can deal damage and also Shove."}]}]);
 })();

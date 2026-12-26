@@ -2482,6 +2482,7 @@
    "to": "app/13d-ui-detail-summary.js",
    "import": true,
    "names": [
+    "dcSum",
     "dmgH",
     "durH",
     "fSumH",
@@ -2490,7 +2491,7 @@
     "sumDice",
     "sumRest"
    ],
-   "count": 7
+   "count": 8
   },
   {
    "from": "app/13b-ui-detail-spell-targets-render.js",
@@ -3907,12 +3908,13 @@
    "to": "app/13d-ui-detail-summary.js",
    "import": true,
    "names": [
+    "dcSum",
     "dmgH",
     "durH",
     "spChips",
     "sumFirst"
    ],
-   "count": 4
+   "count": 5
   },
   {
    "from": "app/24-ui-manage-spells.js",

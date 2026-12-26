@@ -141,7 +141,8 @@ def compare(lab, ed, d, bad, cnt):
     want = " + ".join("%s%s" % (x["max"], ("d" + re.search(r"d(\d+)", x["k"] + " " + x["n"]).group(1)) if re.search(r"d(\d+)", x["k"] + " " + x["n"]) else "") for x in hd) if hd else "%sd%s" % (sh["level"], sh["hitDie"])
     eq("hit dice", want, P.field("HDTotal")); eq("hit dice left", str(sum(x["max"] for x in hd)) if hd else str(sh["level"]), P.field("HD"))
     rows = [["Wpn Name", "Wpn1 AtkBonus", "Wpn1 Damage"], ["Wpn Name 2", "Wpn2 AtkBonus ", "Wpn2 Damage "], ["Wpn Name 3", "Wpn3 AtkBonus  ", "Wpn3 Damage "]]
-    for i, a in enumerate(sh["atk"]):
+    # the page has three attack fields: an Unarmed Strike without dice comes after the weapons
+    for i, a in enumerate(sorted(sh["atk"], key=lambda a: a[0] == "Unarmed Strike" and "d" not in norm(a[2]).split("B")[0].split("S")[0])):
         if i < 3:
             eq("attack %d name" % (i + 1), a[0], P.field(rows[i][0])); eq("attack %s to-hit" % a[0], a[1], P.field(rows[i][1]))
             cnt[0] += 1
