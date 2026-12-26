@@ -160,6 +160,29 @@ def css_inject(srcdir, files):
 
 
 
+ART_FILE = "fx/23-class-art-data.js"
+ART_BACK = """(function(s){for(const k in s)for(const n in s[k]){const x=s[k][n],b="img/scn/"+k+"/"+n;if(!x.pc){x.pc=b+"-pc.avif";x.phone=b+"-phone.avif"}}})(__ART.scn);
+"""
+
+
+def pack_art(text):
+    """The art list (written by tools/art_*.py) sits on the first page, which has to stay under 2 MB (tests/fonts_dist.py). A scene whose two files follow
+    the naming rule img/scn/KIND/NAME-pc.avif and NAME-phone.avif goes in without its paths, and ART_BACK puts them back before anything reads the list."""
+    head, rest = text.split("var __ART=", 1)
+    art, end = json.JSONDecoder().raw_decode(rest)
+    for kind, names in art["scn"].items():
+        for name, x in names.items():
+            base = "img/scn/%s/%s" % (kind, name)
+            if x.get("pc") == base + "-pc.avif" and x.get("phone") == base + "-phone.avif":
+                del x["pc"], x["phone"]
+    return head + "var __ART=" + json.dumps(art, separators=(",", ":"), ensure_ascii=False) + rest[end:] + ART_BACK
+
+
+def source(srcdir, fn):
+    text = read(os.path.join(srcdir, fn))
+    return pack_art(text) if fn == ART_FILE else text
+
+
 def assemble(srcdir):
     man = json.loads(read(os.path.join(srcdir, "manifest.json")))
     out = []
@@ -179,7 +202,7 @@ def assemble(srcdir):
                     if "data-gate" not in e["open"]:
                         out.append('"use strict";\n')
                     for fn in e["pre"]:
-                        out.append(read(os.path.join(srcdir, fn)))
+                        out.append(source(srcdir, fn))
                 out.append(bundle(srcdir, e["entry"]))
                 out.append(e["close"])
                 continue
@@ -190,7 +213,7 @@ def assemble(srcdir):
             for fn in e["files"]:
                 if css and os.path.basename(fn).startswith("L-") and inapp:
                     out.append("\n}\n"); inapp = False  # files named L-*.css carry their own later layer (feat, learn, dice)
-                out.append(read(os.path.join(srcdir, fn)))
+                out.append(source(srcdir, fn))
             if css and inapp:
                 out.append("\n}\n")
             if "text/x-defer" in e["open"]:

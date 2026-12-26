@@ -276,6 +276,11 @@ File di manifest yang belum tercatat di tabel utama. Urutan ikut manifest. Catat
 - Satu langkah Undo untuk cast dan lemparannya: `undoJoin()` (`app/32`).
 - Tes: `python3 tests/cleric_actions.py`.
 
+## Batas halaman pertama
+
+- `tests/fonts_dist.py`: `index.html` bentuk hosting harus di bawah 2 MB. `build.py` (`pack_art`) menulis `fx/23-class-art-data.js` tanpa path gambar scene yang mengikuti aturan nama, lalu satu baris mengisinya lagi saat halaman dibuka. File sumber dan alat `tools/art_*.py` tidak berubah.
+- `tests/perf_budget.py`: memori Home di bawah 32 MB. Pola pencarian dengan daftar nama panjang memakan puluhan KB setelah dikompilasi browser. Pakai pola pendek, lalu cek namanya di kode (`featNums` di `app/29`).
+
 ## Cantrip yang memakai senjata (12m)
 
 - Field `wpn` di `SPELL_FX`: `"cast"` = senjata apa pun yang dikuasai, serangan dan damage memakai kemampuan spellcasting (True Strike 2024). `1` = serangan melee pada jarak 5 ft dengan kemampuan senjata itu sendiri (Booming Blade, Green-Flame Blade).
