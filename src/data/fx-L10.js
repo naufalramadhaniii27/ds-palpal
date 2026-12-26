@@ -93,7 +93,7 @@ DataEnv.slot.GX=DataEnv.slot.GX||{};GX.sub=GX.sub||{};GX.species=GX.species||{};
  add("Darkness Domain",[{l:3,n:"Creature of Darkness",pick:[{k:"skill",t:"skills",n:1,from:["Deception","Stealth"],title:"Creature of Darkness skill"}]}]);
  add("Evolution Domain",[{l:17,n:"High Evolutionary",abUp:["STR","DEX","CON","INT","WIS","CHA"].map(function(a){return [a,2,22]})}]);
  add("Forge Domain",[{l:6,n:"Soul of the Forge",acAdd:1,cond:"heavy"}]);
- add("Grave Domain (2014)",[{l:8,n:"Potent Spellcasting",atkBonus:[{when:"spell",dmg:"WIS",note:"Cleric cantrips only."}]}]);
+ add("Grave Domain (2014)",[{l:1,n:"Circle of Mortality",spCast:{"Spare the Dying":{ct:"Bonus Action",r:"30 ft"}}},{l:8,n:"Potent Spellcasting",atkBonus:[{when:"spell",dmg:"WIS",note:"Cleric cantrips only."}]}]);
  add("Moon Domain",[{l:8,n:"Empowered Cantrips",atkBonus:[{when:"spell",dmg:"WIS",note:"Cleric cantrips only (minimum +1)."}]}]);
  add("Peace Domain",[{l:8,n:"Potent Spellcasting",atkBonus:[{when:"spell",dmg:"WIS",note:"Cleric cantrips only."}]}]);
  add("Hunger Domain",[{l:3,n:"Bonus Proficiency",armor:["Heavy"]},{l:3,n:"Unsated",tools:["Cook's Utensils"]}]);
