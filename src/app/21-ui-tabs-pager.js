@@ -100,7 +100,9 @@ if(mq.addEventListener) mq.addEventListener("change",onMode); else if(mq.addList
 let rT=null;
 env.addEventListener("resize",() =>{ clearTimeout(rT); rT=setTimeout(() =>{ if(mq.matches) goPage(curPage,false); else moveTabInd(true); },80); });
 
-export function spEffect(sp){const m=/(\d+d\d+(?:\s*\+\s*\d+)?)\s+([A-Z][a-z]+)/.exec(sp.sum||"");if(m)return m[1]+" "+m[2];const c=/\b(Blinded|Charmed|Frightened|Incapacitated|Invisible|Paralyzed|Poisoned|Prone|Restrained|Stunned|Unconscious)\b/.exec(sp.sum||"");return c?c[1]:"Utility"}
+export function spEffect(sp){const m=/(\d+d\d+(?:\s*\+\s*\d+)?)\s+([A-Z][a-z]+)/.exec(sp.sum||"");if(m)return m[1]+" "+m[2];return spCond(sp.sum)||"Utility"}
+/* the condition a spell gives. A sentence that ends a condition or protects from it does not count (Lesser Restoration, Heroism) */
+function spCond(t){let r="";String(t||"").split(/(?<=[.;])\s+/).forEach((s) =>{const c=r?null:/\b(Blinded|Charmed|Frightened|Incapacitated|Invisible|Paralyzed|Poisoned|Prone|Restrained|Stunned|Unconscious)\b/.exec(s);if(c&&!/\b(?:ends?|ending|removes?|cures?|immune|immunity|can't be|cannot be|can not be|protects?|protection|suppress(?:es)?|saves? (?:to avoid|against)|against being)\b/i.test(s.slice(0,c.index)))r=c[1]});return r}
 
 export function __set_setTab(v){ return setTab=v; }
 export function __set_goPage(v){ return goPage=v; }

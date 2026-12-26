@@ -53,6 +53,11 @@ registerSheetRule({id:"wizard-18-20-mastery-signature",group:"spells",about:"Wiz
  run:function(ctx){const B=ctx.i.B,addS=adder(ctx);ctx.i.CH.forEach((q) =>{const v=B.ch[q.key];if(!Array.isArray(v)||!/^(m\d+:)?p(18sm[12]|20sig)$/.test(q.key))return;v.forEach((n) =>{if(q.list.some((x) =>{return x[0]===n}))addS(n,/sig$/.test(q.key)?"1/Short Rest free":"At will",q.feature,"Wizard")})});return ctx.patch()}});
 registerSheetGroup({id:"spells-sort",group:"spells",phase:"spells",order:40,reads:["l.spList"],writes:["l.spList"],
  run:function(ctx){ctx.l.spList.sort((p,q) =>{return p.l-q.l||(p.n<q.n?-1:1)});return ctx.patch()}});
+/* how this character casts a spell: a cantrip whose range grows with the character level (SPELL_FX rgs: the ranges at levels 1, 5, 11 and 17), then the
+   casting time and range that a feature gives (fx spCast, Circle of Mortality: Spare the Dying as a Bonus Action) */
+registerSheetGroup({id:"spell-cast-mods",group:"spells",phase:"spells",order:45,reads:["i.G","i.TLv","l.spList"],writes:["l.spList"],
+ run:function(ctx){const L=ctx.i.TLv,tier=L>=17?3:L>=11?2:L>=5?1:0;ctx.l.spList.forEach((o) =>{const rg=o.fx&&o.fx.rgs;if(rg)o.r=rg[tier]||o.r;
+   ctx.i.G.forEach((e) =>{const c=e.spCast&&e.spCast[o.n];if(!c)return;if(c.ct)o.ct=c.ct;if(c.r)o.r=c.r})});return ctx.patch()}});
 /* m14 (RL17): a caster class (castAb) writes C.spellcasting even with no spell chosen yet; C.spells is then [] */
 registerSheetGroup({id:"spell-sheet",group:"spells",phase:"spells",order:50,reads:["i.a","i.pb","l.sp","l.spList","l.bysrc","q.spItemSrc","q.spItemB"],writes:["C.spells","C.spellcasting"],
  run:function(ctx){const I=ctx.i,Q=ctx.q,C=ctx.C,sp=I.a&&ctx.l.sp,list=ctx.l.spList,a=I.a,pb=I.pb;if(!(list.length||sp.castAb))return null;

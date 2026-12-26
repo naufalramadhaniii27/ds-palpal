@@ -1,7 +1,7 @@
 import {bindLive} from "./00a-reg-late-ports.js";import {env} from "./00-env.js";import {ABK,ABN,HB_CONDS,HB_SRC} from "./02-data-default-character.js";
 import {exSpd,gName} from "./03-data-glossary.js";
 import {C,S,clsLv} from "./04-logic-storage.js";
-import {$,atkOn,eqOn,esc,fmtW,num,senseList,sg} from "./05-logic-helpers.js";
+import {$,atkOn,dmgMore,dmgShow,eqOn,esc,fmtW,num,senseList,sg} from "./05-logic-helpers.js";
 import {D,fill,richB} from "./06-logic-derivation.js";
 import {langText} from "./08-ui-render-sheet-and-actions.js";
 import {activeConds} from "./10-ui-conditions.js";
@@ -35,7 +35,7 @@ function buildPrintStep1(){
 function buildPrintStep2(){
   const senses = [["Passive Perception",D.pas_per],["Passive Insight",D.pas_ins],["Passive Investigation",D.pas_inv]].concat(num(C.darkvision,0)?[["Darkvision",num(C.darkvision)+" ft"]]:[]).concat(senseList().map((x) =>{return [esc(x[0].n),num(x[0].v,0)+" ft"]})).map((s) =>{return '<div class="ps-r"><span class="t">'+s[0]+'</span><span class="b">'+s[1]+'</span></div>'}).join("");
   const ATK_MAX=7, atkAll=(C.attacks||[]).map((a,i) =>{return [a,i]}).filter((x) =>{return atkOn(x[0])});
-  function atkRow(a,i){return '<tr><td><b>'+esc(cuNm("a:"+a.n,a.n))+'</b><div style="color:#808c84;font-size:9.5px">'+esc(a.sub||"")+'</div></td><td>'+esc(a.range||"")+'</td><td class="nb">'+sg(D.atk[i].hit)+'</td><td class="nb">'+esc(D.atk[i].dmg)+' <span style="font:400 9.5px Archivo,Arial;color:#535f57">'+esc(a.type||"")+'</span></td><td>'+(a.m?'<b>'+esc(a.m)+'</b>. ':'')+esc(a.note||"")+'</td></tr>'}
+  function atkRow(a,i){return '<tr><td><b>'+esc(cuNm("a:"+a.n,a.n))+'</b><div style="color:#808c84;font-size:9.5px">'+esc(a.sub||"")+'</div></td><td>'+esc(a.range||"")+'</td><td class="nb">'+sg(D.atk[i].hit)+'</td><td class="nb">'+esc(dmgShow(D.atk[i].dmg))+' <span style="font:400 9.5px Archivo,Arial;color:#535f57">'+esc(a.type||"")+(D.atk[i].x?' '+esc(dmgMore(D.atk[i])):'')+'</span></td><td>'+(a.m?'<b>'+esc(a.m)+'</b>. ':'')+esc(a.note||"")+'</td></tr>'}
   const atk = atkAll.slice(0,ATK_MAX).map((x) =>{return atkRow(x[0],x[1])}).join("");
   const atkMore = atkAll.slice(ATK_MAX).map((x) =>{return atkRow(x[0],x[1])}).join("");
   const atkHead='<thead><tr><th>NAME</th><th>RANGE</th><th>HIT</th><th>DAMAGE</th><th>NOTES</th></tr></thead>';

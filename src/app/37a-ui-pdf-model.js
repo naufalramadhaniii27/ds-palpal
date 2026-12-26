@@ -5,13 +5,14 @@
 import {ABK,ABN} from "./02-data-default-character.js";
 import {gName} from "./03-data-glossary.js";
 import {C,DEF,S,__set_C,__set_S,clsLv} from "./04-logic-storage.js";
-import {atkOn,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
+import {atkOn,dmgRoll,dmgShow,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
 import {D,__set_D,derive,fill} from "./06-logic-derivation.js";
 import {env} from "./00-env.js";
 import {langText} from "./08-ui-render-sheet-and-actions.js";
+import {invKey} from "./23b-ui-items-containers.js";
 import {coinsNow} from "./23c-ui-coins.js";
 import {ordL,scOf} from "./23e-ui-spells-dc.js";
-import {cuNm} from "./26-ui-customize.js";
+import {cuK,cuNm} from "./26-ui-customize.js";
 import {dTxt,spCalc,spEffH} from "./22-ui-spell-data-and-slots.js";
 import {crEnv,crExpr,crList,crOf,crStat,crText} from "./29b-ui-creatures-extras.js";
 
@@ -58,16 +59,19 @@ function pxHitDice(){ const R=(D.res||[]).filter((r) =>{ return r.k==="hd"||/^hd
   if(!R.length) return [D.level+"d"+(C.hitDie||""),String(D.level)];
   const tot=R.map((r) =>{ const d=/d(\d+)/.exec(r.k+" "+(r.n||"")); return r.max+(d?"d"+d[1]:""); }).join(" + ");
   return [tot,String(R.reduce((t,r) =>{ return t+Math.max(0,r.max-num((S.used||{})[r.k],0)); },0))]; }
-function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).map((x) =>{
-  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:String(d.dmg||"")+(a.type?" "+a.type:""), a:a}; }); }
+/* the page has room for a few attacks: an Unarmed Strike without dice (1 + Strength) comes after the weapons */
+function pxPlainFist(a){ return a.n==="Unarmed Strike"&&!/d\d/.test(String(a.die||""))?1:0; }
+function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).sort((p,q) =>{ return pxPlainFist(p[0])-pxPlainFist(q[0]); }).map((x) =>{
+  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:(d.x?dmgRoll(d):dmgShow(d.dmg||""))+(a.type?" "+a.type:""), a:a}; }); }
 /* the attack note as printed: no sheet help ("set ... in the builder"), no bonus of +0, and a sentence said twice is said once */
 function pxNoteClean(t){ const seen={}, out=[];
   String(t||"").split(/(?<=\.)\s+/).forEach((x) =>{ const k=x.trim(); if(!k) return;
     if(/\bin the builder\b|\bnot applied\b|\badds \+0\b/i.test(k)) return;
     if(seen[k]) return; seen[k]=1; out.push(k); });
   return out.join(" "); }
-function pxAtkNotes(W){ return W.filter((w) =>{ return w.a.m||w.a.note||w.a.range; }).map((w) =>{
-  return "**"+w.n+".** "+[w.a.range,pxNoteClean(w.a.note)].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
+/* one cantrip through two weapons says its rule once: the later rows keep only their range */
+function pxAtkNotes(W){ const said={}; return W.filter((w) =>{ return w.a.m||w.a.note||w.a.range; }).map((w) =>{ const nt=pxNoteClean(w.a.note), k=w.a.sp&&w.a.sp+nt, again=k&&said[k]; if(k) said[k]=1;
+  return "**"+w.n+".** "+[w.a.range,again?"":nt].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
 /* the rows the Actions tab shows under the weapons: extra damage (Sneak Attack, Divine Smite, Breath Weapon), save cantrips, active modes, once-per-turn dice */
 function pxXdNotes(){ const noIco=(h) =>{ return pxPlain(String(h||"").replace(/<svg[\s\S]*?<\/svg>/g,"")); };
   const xd=(C.xdmg||[]).map((x) =>{ return "**"+pxPlain(x.n)+".** "+[String(x.dmg||"")+(x.type?" "+x.type:""),x.save?x.save+" save, DC "+x.dc:""].filter(Boolean).join(", "); });
@@ -117,7 +121,15 @@ function pxItemD(i){ const d=String(i.d||"");
   const t=String(h).replace(/<(b|strong)>/gi,"**").replace(/<\/(b|strong)>/gi,"**").replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi,"\n").replace(/<[^>]+>/g,"")
     .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim();
   return t.length>d.length ? t : d; }
-function pxMagicItems(){ return (C.inv||[]).filter((i) =>{ return i.d&&(i.att||i.rar||/magic|\+\d/i.test(i.n+" "+(i.t||""))); }).map((i) =>{ return Object.assign({},i,{d:pxItemD(i)}); }); }
+/* magic armor and Shields: the sheet keeps the rarity and the AC line, so the rules text comes from the item list */
+const PX_AC_LINE = /^[^.]{0,30}magic item\. (?:AC \d+|\+\d+ AC)/i;
+function pxItemFull(i){ if(!PX_AC_LINE.test(String(i.d||""))||!env.__itemMeta) return "";
+  try{ const m=env.__itemMeta(i.n); return m&&m.txt?String(m.txt):""; }catch(e){ return ""; } }
+/* a spell picked for the item in the builder (Enspelled items): the rules text cannot name it */
+function pxItemHolds(i,txt){ const L=(C.spells||[]).filter((x) =>{ return x.itc&&x.itc.it===i.n&&txt.indexOf(x.n)<0; }).map((x) =>{ return x.n; });
+  return L.length?" Holds "+L.join(", ")+".":""; }
+function pxMagicItems(){ return (C.inv||[]).filter((i) =>{ return i.d&&(i.att||i.rar||/magic|\+\d/i.test(i.n+" "+(i.t||""))); }).map((i) =>{
+  const d=pxItemD(i), full=pxItemFull(i), c=cuK("i:"+invKey(i)); return Object.assign({},i,{d:d+pxItemHolds(i,d+" "+full), full:full, note:c&&c.note||""}); }); }
 function pxTreasure(){ const att=(C.inv||[]).filter((i) =>{ return i.att; });
   const head=att.length?["**Attuned** {{"+Math.min(3,att.filter(eqOn).length)+" of 3}}. "+att.map((i) =>{ return i.n; }).join(", ")]:[];
   return head.concat(pxMagicItems().map((i) =>{ return "**"+i.n+".** "+pxBrief(i.d); })); }
@@ -158,7 +170,7 @@ function pxSpellDetails(x,ed){ const s=scOf(x)||{}, use=String(x.use||"");
   return [["Casting Time",String(x.ct||"")+(x.rit&&ed!=="2014"?" or Ritual":"")],["Range",x.r||""],["Components",String(x.cmp||"")+(x.mat?" ("+x.mat+")":"")],
     ["Duration",(x.conc?"Concentration, ":"")+(x.dur||"")],[x.sv?"Attack/Save":"Save",hd],["Source",String(x.src||"")+(use?" ("+use+")":"")]]; }
 function pxSpell(x,lv,ed){ const t=pxSpellText(x);
-  return {name:cuNm("s:"+x.n,x.n), tag:pxSpellTag(x), prepared:lv>0&&/Prepared|Always/.test(String(x.use||"")), line:pxSpellLine(x,lv,ed),
+  return {name:cuNm("s:"+x.n,x.n), tag:pxSpellTag(x), mark:x.itc&&pxSpellTag(x)===x.src?"Item":"", prepared:lv>0&&/Prepared|Always/.test(String(x.use||"")), line:pxSpellLine(x,lv,ed),
     summary:t.summary, text:t.text, details:pxSpellDetails(x,ed)}; }
 function pxSpells(ed){ const L=(C.spells||[]).slice(); if(!L.length) return null;
   const sc=C.spellcasting||{}, main=scOf(null)||{}, by={}, slots=pxSlots();
@@ -196,24 +208,30 @@ function pxCreatures(){ let L=[]; try{ L=crList(); }catch(e){ return []; } retur
 /* ---------- appendix ---------- */
 /* the whole PDF says "2014 rules", so a tag does not repeat (2014) after every class name */
 function pxTag14(s){ s=String(s||""); return C.rs==="2014" ? s.replace(/ \(2014\)/g,"") : s; }
+function pxItemTwo(i){ const t=pxTwo(i.d,i.full); return i.note?{summary:t.summary, text:["**Your note.** "+pxLine(i.note)].concat(t.text)}:t; }
 function pxAppendix(){ const out=(C.features||[]).map((g) =>{ return [gName(g.g),(g.items||[]).map((f) =>{ return Object.assign({name:cuNm("f:"+f.n,f.n), tag:pxTag14(f.s)},pxTwo(f.d,f.full||pxFull(g,f.n))); })]; }).filter((g) =>{ return g[1].length; });
-  const mi=pxMagicItems(); if(mi.length) out.push(["Magic Items",mi.map((i) =>{ return Object.assign({name:i.n, tag:[i.rar,i.att?"Attunement":""].filter(Boolean).join(PX_DOT)},pxTwo(i.d,"")); })]);
+  const mi=pxMagicItems(); if(mi.length) out.push(["Magic Items",mi.map((i) =>{ return Object.assign({name:i.n, tag:[i.rar,i.att?"Attunement":""].filter(Boolean).join(PX_DOT)},pxItemTwo(i)); })]);
   const hb=(C.actions||[]).filter((a) =>{ return a.hb; }); if(hb.length) out.push(["Other Rules",hb.map((a) =>{ return Object.assign({name:a.n, tag:""},pxTwo(a.d,"")); })]);
   return out; }
 
 /* ---------- the whole model ---------- */
+/* items renamed with Customize: every text of the PDF uses the name the player gave */
+function pxNamed(M){ const L=(C.inv||[]).map((i) =>{ return [i.n,cuNm("i:"+invKey(i),i.n)]; }).filter((p) =>{ return p[0]&&p[0]!==p[1]; }); if(!L.length) return M;
+  const go=(v) =>{ return typeof v==="string"?L.reduce((t,p) =>{ return t.split(p[0]).join(p[1]); },v):Array.isArray(v)?v.map(go):
+    v&&typeof v==="object"?Object.keys(v).reduce((o,k) =>{ o[k]=k==="portrait"?v[k]:go(v[k]); return o; },{}):v; };
+  return go(M); }
 function pxHeader(ed){ return {edition:ed, name:C.name||"Character", classLevel:(ed==="2014"&&C.sub?clsLv()+" ("+C.sub+")":clsLv()).replace(/ \(2014\)/g,""), background:C.bg||"",
   slot3:ed==="2024"?(C.sub||""):"", species:(C.species||"")+(ed==="2024"&&C.size?" ("+C.size+")":""), alignment:S.align||"", xp:S.xp!=null?String(S.xp):""}; }
 function pxCombat(){ const hd=pxHitDice(); return {abilities:pxAbilities(), prof:sg(D.pb), inspiration:S.insp?"1":"", ac:String(D.ac), initiative:sg(D.init), speed:D.speed+" ft",
   hpMax:String(D.hpmax), hpCurrent:String(S.hp==null?D.hpmax:S.hp), hpTemp:S.tmp?String(S.tmp):"", hitDiceTotal:hd[0], hitDice:hd[1],
   deathSaves:Array.isArray(S.ds)?S.ds:[0,0], passive:String(D.pas_per), saves:pxSaves(), skills:pxSkills()}; }
 export function pdfModel(){ const ed=C.rs==="2014"?"2014":"2024", W=pxWeapons(), n=S.notes||{}, lim=pxLimited();
-  return Object.assign(pxHeader(ed),pxCombat(),{
+  return pxNamed(Object.assign(pxHeader(ed),pxCombat(),{
     weapons:W.map((w) =>{ return [w.n,w.hit,w.dmg]; }), attackNotes:pxAtkNotes(W).concat(pxXdNotes()), coins:pxCoins(), boxes:pxBoxes(ed,W),
     proficiencies:pxProfs(ed), equipment:(C.inv||[]).map(pxInvLine), features:pxFeatureNames(),
     looks:pxLooks(n), portrait:pxPortrait(), factionName:"", allies:pxAllies(n), backstory:pxBackstory(ed),
     moreFeatures:pxMore(ed,lim), treasure:pxTreasure(),
-    spellcasting:pxSpells(ed), appendix:pxAppendix(), creatures:pxCreatures(), tracker:pxTracker()}); }
+    spellcasting:pxSpells(ed), appendix:pxAppendix(), creatures:pxCreatures(), tracker:pxTracker()})); }
 /* the Play Tracker page part: what changes during a session, as values the player can overwrite in the PDF */
 function pxTracker(){ const used=S.used||{};
   const uses=(D.res||[]).filter((r) =>{ return !(r.k==="hd"||/^hd-d/.test(r.k)||r.k==="pact"||/^s\d$/.test(r.k)); }).map((r) =>{

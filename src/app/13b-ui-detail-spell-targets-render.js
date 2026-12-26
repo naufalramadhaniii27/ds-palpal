@@ -1,5 +1,5 @@
 /* Detail cards, part b: spell targets, info card renderers, close and sheet width (split from 13, SOLID stage 12) */
-import {ammoFor,ammoH,ammoPickH,bindLive,clsOfG,crBlock,crOf,ctH,dockOff,fch,featNums,featSpL,hpSpellNote,ico,itemRes,lateGet,libDetail,morphStop,moveCtl,occOf,ordL,packH,pgGuess,pinSpBtn,renderAll,resOf,scOf,shClosed,shDragEnd,spCastH,spFx,spFxBlock,spRowLv,spnHTML,spxBody,srcPg,svgI,tmpFeatH,tmpSpellH,tyIcon,undoMark,useH} from "./00a-reg-late-ports.js";import {ABK,ABN,HB_CONDS,STD_CONDS} from "./02-data-default-character.js";import {GLOSS,gName,x14} from "./03-data-glossary.js";import {C,S,saveC} from "./04-logic-storage.js";import {$,atkOn,eqOn,esc,fmtW,invAt,itemHtml,num,qtyCtl,rich,sg,toast} from "./05-logic-helpers.js";import {B,D,fill,richB,richP} from "./06-logic-derivation.js";import {aylH,aylSplit,spSumStep1} from "./08b-ui-render-summaries-actions.js";import {used} from "./08-ui-render-sheet-and-actions.js";import {hpDockBack} from "./09-ui-hit-points-playbar-death-saves.js";import {__set_SWP,__set_navStack,__set_sheetMode,lastFocus,sheet,sheetMode} from "./12-ui-bottom-sheet-modal.js";import {env} from "./00-env.js";import {DETAIL} from "./06a-logic-ui-registry.js";import {NUM_MAP,XL_SELF,__set_XL_SELF,dcFoot,dcHead,dcItem,dcStrip,fKind,fKindIco,kwChips,linkify,meta,miHTML,tileBd,tileH,tileS,wCell,xlink} from "./13-ui-detail-cards.js";
+import {ammoFor,ammoH,ammoPickH,bindLive,castPanelH,clsOfG,crBlock,crOf,ctH,dockOff,fch,featNums,featSpL,hpSpellNote,ico,itNm,itemRes,lateGet,libDetail,morphStop,moveCtl,occOf,ordL,ownUse,packH,pgGuess,pinSpBtn,renderAll,resOf,scOf,shClosed,shDragEnd,spCastH,spFx,spFxBlock,spRowLv,spnHTML,spxBody,srcPg,svgI,tmpFeatH,tmpSpellH,tyIcon,undoMark,useH} from "./00a-reg-late-ports.js";import {ABK,ABN,HB_CONDS,STD_CONDS} from "./02-data-default-character.js";import {GLOSS,gName,x14} from "./03-data-glossary.js";import {C,S,saveC} from "./04-logic-storage.js";import {$,atkOn,dmgAt,dmgMore,dmgShow,eqOn,esc,fmtW,invAt,itemHtml,num,qtyCtl,rich,sg,toast} from "./05-logic-helpers.js";import {B,D,fill,richB,richP} from "./06-logic-derivation.js";import {aylH,aylSplit,spSumStep1} from "./08b-ui-render-summaries-actions.js";import {used} from "./08-ui-render-sheet-and-actions.js";import {hpDockBack} from "./09-ui-hit-points-playbar-death-saves.js";import {__set_SWP,__set_navStack,__set_sheetMode,lastFocus,sheet,sheetMode} from "./12-ui-bottom-sheet-modal.js";import {env} from "./00-env.js";import {DETAIL} from "./06a-logic-ui-registry.js";import {NUM_MAP,XL_SELF,__set_XL_SELF,dcFoot,dcHead,dcItem,dcStrip,fKind,fKindIco,kwChips,linkify,meta,miHTML,tileBd,tileH,tileS,wCell,xlink} from "./13-ui-detail-cards.js";
 import {dcSum,dmgH,durH,fSumH,featLine,spChips,sumDetail,sumDice,sumRest} from "./13d-ui-detail-summary.js";
 import {martyrActH} from "./32e-logic-martyr-actions.js";
 bindLive("closeSheet",{get:function(){return closeSheet;}});bindLive("closeSheetIfOn",{get:function(){return closeSheetIfOn;}});
@@ -82,8 +82,8 @@ function render3Step1(h, g, key){
     if(STD_CONDS.indexOf(key)>=0 || HB_CONDS.some((c) =>{return c.k===key})){
       const on=!!S.cond[key]; h+='<div class="info-act"><button type="button" class="btn press" data-condtoggle="'+esc(key)+'">'+(on?'Remove '+esc(key):'Apply '+esc(key))+'</button></div>';
     }
-    const wl=[]; (C.attacks||[]).forEach((a,ix) =>{ if((a.n===key||a.n===key+" (thrown)")&&atkOn(a)) wl.push(ix); }); /* RU15: Thrown Weapon Fighting adds a "<weapon> (thrown)" row */
-    if(wl.length) h+='<div class="info-h">On your sheet</div><div class="info-l">'+wl.map((ix) =>{ return '<button type="button" data-info="w:'+ix+'">'+esc(C.attacks[ix].n)+' attack<span>'+sg(D.atk[ix].hit)+' to hit, '+esc(D.atk[ix].dmg)+'</span></button>'; }).join("")+'</div>';
+    const wl=[]; (C.attacks||[]).forEach((a,ix) =>{ if((a.n===key||a.n===key+" (thrown)"||(a.sp&&(a.of===key||a.sp===key)))&&atkOn(a)) wl.push(ix); }); /* RU15: Thrown Weapon Fighting adds a "<weapon> (thrown)" row */
+    if(wl.length) h+='<div class="info-h">On your sheet</div><div class="info-l">'+wl.map((ix) =>{ return '<button type="button" data-info="w:'+ix+'">'+esc(C.attacks[ix].n)+' attack<span>'+atkTxt(D.atk[ix])+'</span></button>'; }).join("")+'</div>';
     const fl=[];
   return /** @type {any} */ ({fl, h});
 }
@@ -108,9 +108,9 @@ DETAIL.add("sp", {
  const _render4Step1=render4Step1(key);
  const {x}=_render4Step1;
  let {h}=_render4Step1; if(!x) return {t:"Spell", h:"<p class=\"info-d\">Not found.</p>"};
-    const {sch, fxb}=render4Step2(x, key);
-    h=renderPart1(x, sch)+(fxb?'<div class="dc-ayl">'+fxb+'</div>':'')+hpSpellNote(x)+tmpSpellH(x,lateGet("spLvSel")[x.n]!=null?lateGet("spLvSel")[x.n]:spRowLv(x))+'<div class="dc-use">'+spCastH(x,+key)+pinSpBtn(x)+'</div>'+
-      dcFoot(esc(x.sch)+' \u2022 '+esc(x.cls||""),esc(x.pg?srcPg("PHB-2024",x.pg):String(x.src||"")))+'</div>';/* v36 p14, was v23 RU36 no. 11 */
+    const cast=spCastH(x,+key), {sch, fxb}=render4Step2(x, key), lvS=lateGet("spLvSel")[x.n]!=null?lateGet("spLvSel")[x.n]:spRowLv(x);/* the cast block first: it sets the level that the effect block shows */
+    h=renderPart1(x, sch)+(fxb?'<div class="dc-ayl">'+fxb+'</div>':'')+hpSpellNote(x)+tmpSpellH(x,lvS)+castPanelH(x,lvS)+'<div class="dc-use">'+cast+pinSpBtn(x)+'</div>'+
+      dcFoot(esc(x.sch)+' \u2022 '+esc(x.cls||""),esc(x.pg?srcPg("PHB-2024",x.pg):x.itc?itNm(x.src):String(x.src||"")))+'</div>';/* v36 p14, was v23 RU36 no. 11 */
     return {t:x.n, h:h};
   },
   self:function(k){ return ((k) =>((C.spells||[])[+k]||{}).n||"")(k); }
@@ -119,7 +119,7 @@ DETAIL.add("sp", {
 function spSheetSumH(x){ const st=spSumStep1(x), c=st.c, parts=(c&&c.parts)||[], sm=(v) =>{ return String(v).replace(/<[^>]*>/g,"").length>8?"sm":""; }, dur=String(x.dur||"").replace(/^Up to /i,""), rng=esc(String(x.r||"").replace(/ ft$/," ft.")), ct=String(x.ct||"").split(/,/)[0];
   const nums=[["Casting time",esc(ct),sm(ct)],["Duration",durH(dur,x.conc),sm(dur+(x.conc?"xxxxx":""))],["Range",rng,sm(rng)]].concat(st.o.k.map((q) =>{ return q.l==="Save"?["Save","DC "+esc(String(q.n).split(" ").pop())+" "+esc(String(q.ab||"").toUpperCase()),"sm"]:q.l==="Damage"?["Damage",dmgH(q.n,parts[0]&&parts[0].t),sm(q.n)]:[q.l,esc(q.n),sm(q.n)]; }));
   return dcSum(sumDice(x.sum||"",parts.map((p) =>[p.d,p.t])),nums,spChips({rit:x.rit,ct:x.ct,full:x.full||x.sum,mat:x.mat||(spFx(x)||{}).mat,sv:x.sv}),[]); }
-function renderPart1(x, sch){ return ('<div class="dc dc-sp">'+dcHead(x.l?'<b>'+x.l+'</b><small>LVL</small>':ico("school-"+sch,"isch"),ico("school-"+sch,"isch")+'<i>'+(x.l?ordL(x.l)+" ":"")+esc(x.sch)+(x.l?"":" cantrip")+'</i> \u2022 '+esc(x.use)+' ('+esc(x.src||"")+')')+
+function renderPart1(x, sch){ return ('<div class="dc dc-sp">'+dcHead(x.l?'<b>'+x.l+'</b><small>LVL</small>':ico("school-"+sch,"isch"),ico("school-"+sch,"isch")+'<i>'+(x.l?ordL(x.l)+" ":"")+esc(x.sch)+(x.l?"":" cantrip")+'</i> \u2022 '+esc(x.use)+' ('+esc(x.itc?itNm(x.src):x.src||"")+')')+
       spSheetSumH(x)+dcStrip([spTgtCell(x),[/^V/.test(x.cmp)?"comp-v":"comp-s","Components",esc(x.cmp)]],"dc-s2")+'<div class="dc-body"><p class="info-d">'+kwChips(richP(x.full||x.sum))+'</p>'+((x.mat||(spFx(x)||{}).mat)&&/M/.test(x.cmp)?'<p class="info-d dc-mat"><b>Material:</b> '+esc(x.mat||spFx(x).mat)+'</p>':'')+'</div>'); }
 function render4Step1(key){
  const _render2Step1=render2Step1(key);
@@ -147,7 +147,7 @@ DETAIL.add("spx", {
 });
 /* a sheet feature's summary and its detail text (after the line, folded when bullets show it) */
 function fDet(f,fk,r0,sf,sd,cl0){ const raw=f.full?sf.t:sd.t, rest=sumRest(raw,featLine(raw,f.full?f.d:""));
-  return sumDetail(fSumH(f,fNums(fk,r0),fk==="Passive"?[["Passive","t-time"]]:[]),raw,rest?'<div class="dc-body">'+kwChips('<p class="info-d'+(f.full?' info-full':'')+'">'+fch(featNums((f.full?richP:richB)(fill(rest)),cl0))+'</p>')+'</div>':''); }
+  return sumDetail(featNums(fSumH(f,fNums(fk,r0),fk==="Passive"?[["Passive","t-time"]]:[]),cl0),raw,rest?'<div class="dc-body">'+kwChips('<p class="info-d'+(f.full?' info-full':'')+'">'+fch(featNums((f.full?richP:richB)(fill(rest)),cl0))+'</p>')+'</div>':''); }
 /* a sheet feature's big values: the action it takes (Passive is a chip instead) and the uses left with the rest that restores them */
 function fNums(fk,r0){ const rs=r0&&{short:"Short Rest",short1:"1 per Short Rest",long:"Long Rest",none:"never back"}[r0.reset];
   return [fk!=="Passive"?["Time",esc(fk),fk.length>8?"sm":""]:null,r0?["Uses",esc((r0.max-used(r0.k,r0.max))+"/"+r0.max)+(rs?'<small class="dsum-u">'+esc(rs)+'</small>':''),""]:null]; }
@@ -158,7 +158,7 @@ DETAIL.add("f", {
     const cl0=clsOfG(gr.g), sd=aylSplit(f.d,cl0), sf=aylSplit(f.full,cl0), ay=sf.a||sd.a;/* v35 p15 (RU129): full text, then the summary, then At your level */
     const fk=fKind(f), rl0=resOf(f.n), r0=rl0[0];
     h='<div class="dc dc-f">'+dcHead(ico(fKindIco(fk),"isch"),esc(gName(gr.g)))+fDet(f,fk,r0,sf,sd,cl0)+aylH(ay,cl0)+featSpL(gr,f);
-    if(r0){ const lf0=r0.max-used(r0.k,r0.max); h+='<div class="dc-use"><div class="spcast"><button type="button" class="btn pri press'+(lf0?'':' off')+'" data-usef="'+esc(r0.k)+'|-1"'+(lf0?'':' disabled')+'>Use '+esc(f.n)+' <small>'+lf0+' left</small></button>'+(lf0<r0.max?'<button type="button" class="btn press" data-usef="'+esc(r0.k)+'|1">Give back one use <small>undo</small></button>':'')+srBtn(r0,lf0)+'</div>'+convBtns(r0)+(lf0?'':'<p class="muted spcn">No uses left. '+esc({short:"A Short or Long Rest restores them.",short1:"A Short Rest restores one use.",long:"A Long Rest restores them.",none:"They do not come back."}[r0.reset]||"")+'</p>')+'</div>'; }/* v36 p17 */
+    if(r0){ const lf0=r0.max-used(r0.k,r0.max); h+='<div class="dc-use"><div class="spcast">'+(ownUse(f)?'':'<button type="button" class="btn pri press'+(lf0?'':' off')+'" data-usef="'+esc(r0.k)+'|-1"'+(lf0?'':' disabled')+'>Use '+esc(f.n)+' <small>'+lf0+' left</small></button>')+(lf0<r0.max?'<button type="button" class="btn press" data-usef="'+esc(r0.k)+'|1">Give back one use <small>undo</small></button>':'')+srBtn(r0,lf0)+'</div>'+convBtns(r0)+(lf0?'':'<p class="muted spcn">No uses left. '+esc({short:"A Short or Long Rest restores them.",short1:"A Short Rest restores one use.",long:"A Long Rest restores them.",none:"They do not come back."}[r0.reset]||"")+'</p>')+'</div>'; }/* v36 p17 */
     h+=tmpFeatH(f);/* v21 RU55 */ h+=martyrActH(f);
     h+=dcFoot('<button type="button" class="lk" data-info="grp:'+ix[0]+'">See the whole list</button>',esc(srcPg(f.s,pgGuess(gr,f))))+'</div>';
     return {t:f.n, h:h};
@@ -172,15 +172,20 @@ DETAIL.add("grp", {
     return {t:G.g, h:h};
   }
 });
+/* "+7 to hit, 1d8+4 +1d6 Radiant" */
+function atkTxt(d){ return sg(d.hit)+' to hit, '+esc(dmgShow(d.dmg))+(d.x?' '+esc(dmgMore(d)):''); }
+/* the attack of a cantrip cast through a weapon links to the card of the cantrip */
+function rowSpellH(a){ const i=a.sp?(C.spells||[]).findIndex((x) =>{ return x.n===a.sp; }):-1; return i<0?"":'<div class="info-l"><button type="button" data-info="sp:'+i+'">'+esc(a.sp)+'<span>the cantrip</span></button></div>'; }
 DETAIL.add("w", {
   render:function(key){ let h="";
   const a=(C.attacks||[])[+key], d=D.atk[+key]; if(!a) return {t:"Attack", h:""};
-    h='<div class="dc dc-w">'+dcHead(ico("time-action","isch"),esc(a.dieSrc||"Attack"))+'<div class="dc-strip dc-s4 info-k">'+wCell("fx-attack","To hit",sg(d.hit),"ah-"+key)+wCell("hp-damage","Damage",esc(d.dmg),"ad-"+key)+wCell("fx-reach","Range",esc(a.range||"\u2014"))+wCell("item-weapon","Type",esc(a.type||"\u2014"),"",lateGet("DT_ICON")[String(a.type||"").split(/[ ,]/)[0]]?svgI(lateGet("DT_ICON")[String(a.type||"").split(/[ ,]/)[0]],"ico dc-ci",""):"")+'</div>';
+    h='<div class="dc dc-w">'+dcHead(ico("time-action","isch"),esc(a.dieSrc||"Attack"))+'<div class="dc-strip dc-s4 info-k">'+wCell("fx-attack","To hit",sg(d.hit),"ah-"+key)+wCell("hp-damage","Damage",esc(dmgShow(d.dmg))+(d.x?'<small class="alt">'+esc(dmgMore(d))+'</small>':""),"ad-"+key,"",dmgAt(d))+wCell("fx-reach","Range",esc(a.range||"\u2014"))+wCell("item-weapon","Type",esc(a.type||"\u2014"),"",lateGet("DT_ICON")[String(a.type||"").split(/[ ,]/)[0]]?svgI(lateGet("DT_ICON")[String(a.type||"").split(/[ ,]/)[0]],"ico dc-ci",""):"")+'</div>';
     if(a.sub) h+='<div class="info-h">Properties</div><p class="info-d">'+linkify(a.sub)+'</p>';
     if(a.m) h+='<div class="info-h">Mastery: '+(GLOSS[a.m]?'<button type="button" class="lk" data-info="g:'+esc(a.m)+'">'+esc(a.m)+'</button>':esc(a.m))+'</div>'+(GLOSS[a.m]?'<p class="info-d">'+rich(GLOSS[a.m].d)+'</p>':'');
     if(a.note) h+='<div class="info-h">Notes</div><p class="info-d">'+esc(a.note)+'</p>';
     h+=ammoPickH(a)+ammoH(ammoFor(a));/* v21 RU51, v102 magic ammunition */
-    if(GLOSS[a.n]) h+='<div class="info-h">Base weapon</div><p class="info-d">'+rich(GLOSS[a.n].d)+'</p>';
+    if(GLOSS[a.n]||GLOSS[a.of]) h+='<div class="info-h">Base weapon'+(a.of?': '+esc(a.of):'')+'</div><p class="info-d">'+rich((GLOSS[a.n]||GLOSS[a.of]).d)+'</p>';
+    h+=rowSpellH(a);
     return {t:a.n, h:h+'</div>'};
   }
 });
@@ -198,8 +203,8 @@ function renderStep1(it, h, key){
     h=meta(base?base.c:"Item", base?base.s:"")+'<div class="info-k">'+tileS("Quantity",q)+tileS("Weight",w?fmtW(q*w)+" lb":"\u2014")+(eqOn(it)?tileS("Status","Worn"):"")+'</div>';
     if(base) h+='<p class="info-d">'+rich(base.d)+'</p>';
     if(it.d) h+='<div class="info-h">Your note</div><p class="info-d">'+esc(it.d)+'</p>';
-    const wl2=[]; (C.attacks||[]).forEach((a,ix) =>{ if((a.n===it.n||a.n===it.n+" (thrown)")&&atkOn(a)) wl2.push(ix); }); /* RU15 */
-    if(wl2.length) h+='<div class="info-l">'+wl2.map((ix) =>{ return '<button type="button" data-info="w:'+ix+'">Attack with '+esc(C.attacks[ix].n)+'<span>'+sg(D.atk[ix].hit)+' to hit, '+esc(D.atk[ix].dmg)+'</span></button>'; }).join("")+'</div>';
+    const wl2=[]; (C.attacks||[]).forEach((a,ix) =>{ if((a.n===it.n||a.n===it.n+" (thrown)"||(a.sp&&a.of===it.n))&&atkOn(a)) wl2.push(ix); }); /* RU15 */
+    if(wl2.length) h+='<div class="info-l">'+wl2.map((ix) =>{ return '<button type="button" data-info="w:'+ix+'">Attack with '+esc(C.attacks[ix].n)+'<span>'+atkTxt(D.atk[ix])+'</span></button>'; }).join("")+'</div>';
     h+=packH(it,+key)+ctH(it,+key)+useH(it,+key)+qtyCtl(it,+key)+mwH(it,+key)+itemRes(it)+moveCtl(it,+key);
   return /** @type {any} */ ({h});
 }

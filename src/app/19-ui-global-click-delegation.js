@@ -1,4 +1,4 @@
-import {env} from "./00-env.js";import {concCheck,concEnd,concOf,hasFeat,lateGet,openRest,renderAll,sitReset,toastU,undoMark} from "./00a-reg-late-ports.js";import {hpWord} from "./05-logic-helpers.js";import {hdPlan,x14} from "./03-data-glossary.js";
+import {env} from "./00-env.js";import {aidEnd,concCheck,concEnd,concOf,concRest,hasFeat,lateGet,openRest,renderAll,sitReset,sitUse,toastU,undoMark,wardCatch} from "./00a-reg-late-ports.js";import {hpWord} from "./05-logic-helpers.js";import {hdPlan,x14} from "./03-data-glossary.js";
 import {martyrZero} from "./32e-logic-martyr-actions.js";
 import {S,save} from "./04-logic-storage.js";
 import {$,$$,clamp,esc,num,toast} from "./05-logic-helpers.js";
@@ -21,7 +21,7 @@ document.addEventListener("click",(e) =>{
   const swb=e.target.closest("[data-swp]"); if(swb){ if(!swb.disabled) swpMove(+swb.getAttribute("data-swp")); return; }/* v36 p18 */
   const cvb=e.target.closest("[data-conv]"); if(cvb&&!cvb.disabled){ convDo(cvb.getAttribute("data-conv")); return; }
   const usr=e.target.closest("[data-usesr]"); if(usr){ const sr=(D.res||[]).filter((q) =>{return q.k===usr.getAttribute("data-usesr")})[0]; if(sr&&sr.sr){ let L=0; for(let i=sr.sr;i<=9&&!L;i++){ const sl=(D.res||[]).filter((q) =>{return q.k==="s"+i})[0]; if(sl&&sl.max-used(sl.k,sl.max)>0) L=i; } if(!L){ toast("No spell slot of level "+sr.sr+" or higher is left."); return; } undoMark("Limited Use",1); const sk="s"+L, sq=(D.res||[]).filter((q) =>{return q.k===sk})[0]; S.used[sk]=used(sk,sq.max)+1; S.used[sr.k]=Math.max(0,used(sr.k,sr.max)-1); save(); syncLU(); refreshEntry(); toast("Spent a level "+L+" slot. "+esc(sr.n||"")+" restored"); } return; }
-  const uf=e.target.closest("[data-usef]"); if(uf&&!uf.disabled){ const up=uf.getAttribute("data-usef").split("|"), ur=(D.res||[]).filter((q) =>{return q.k===up[0]})[0]; if(ur){ undoMark("Limited Use",1); const ulf=clamp(ur.max-used(up[0],ur.max)+(+up[1]),0,ur.max); S.used[up[0]]=ur.max-ulf; save(); syncLU(); refreshEntry(); toast((+up[1]<0?"Used ":"Gave back ")+esc(ur.n||"")+". "+ulf+" left"); } return; }/* v36 p17 */
+  const uf=e.target.closest("[data-usef]"); if(uf&&!uf.disabled){ const up=uf.getAttribute("data-usef").split("|"); if(+up[1]<0&&sitUse(up[0])) return;/* a use that is also a Situations row (Howl) */ const ur=(D.res||[]).filter((q) =>{return q.k===up[0]})[0]; if(ur){ undoMark("Limited Use",1); const ulf=clamp(ur.max-used(up[0],ur.max)+(+up[1]),0,ur.max); S.used[up[0]]=ur.max-ulf; save(); syncLU(); refreshEntry(); toast((+up[1]<0?"Used ":"Gave back ")+esc(ur.n||"")+". "+ulf+" left"); } return; }/* v36 p17 */
   const plb=e.target.closest(".plb[data-k]"); if(plb){ const pk=plb.getAttribute("data-k"), pr=(D.res||[]).filter((q) =>{return q.k===pk})[0]; if(pr){ undoMark("Limited Use",1); const lf=clamp(pr.max-used(pk,pr.max)+(+plb.getAttribute("data-pd")),0,pr.max); S.used[pk]=pr.max-lf; save(); syncLU(); } return; }
   const pw=e.target.closest("[data-pactset]"); if(pw){ const nm=pw.getAttribute("data-pactset"); if(env.__bldSetPact&&env.__bldSetPact(nm)){ toast(nm+" is now your pact weapon."); renderAll(); } return; }
   const bx=e.target.closest("#lu .bx, #featBody .bx, #actBody .bx, #spBody .bx, #sheetBody .bx[data-k]"); if(bx){ const k=bx.getAttribute("data-k"), i=+bx.getAttribute("data-i"); undoMark(/^s\d$/.test(k)?"Spell slot":k==="hd"?"Hit Dice":"Limited Use"); S.used[k] = (num(S.used[k],0)===i+1) ? i : i+1; save(); syncLU(); return; }
@@ -41,25 +41,26 @@ function convDo(spec){ const p=spec.split("|"), L=+p[2], r=(D.res||[]).filter((q
   if(p[0]==="ws"){ const c=WS_COST[L]; return convMake(r,u,L,c,!!c&&r.max-u>=c&&!(L>1&&L>top)&&!(L===1&&S.wr),"Not enough uses, or no longer available."); }
   convMake(r,u,L,FONT_COST[L],r.max-u>=FONT_COST[L]&&L<=(top||5),"Not enough points, or the slot level is too high."); }
 export function doRest(kind,quiet){
- const {ex0}=doRestStep1(kind);
-  doRestStep2(kind, ex0, quiet);
+ const {ex0, st, cm}=doRestStep1(kind);
+  doRestStep2(kind, ex0, quiet, st);
+  return cm;/* what ended with the rest, for the message of the rest dialog */
 }
 env.__sheetRest=function(kind){ doRest(kind,true); renderAll(); };/* test hook: take a rest without the dialog */
 function doRestStep1(kind){
-sitReset(kind==='short'?'short':'long'); if(kind!=='short'){ delete S.xs; delete S.wr; } const ex0=num(S.exh,0), hp14=(kind!=="short"&&x14())?hdPlan():null;/* v94 */ if(S.mode){ if(kind==="short"){ ["rage","sacred","wings","radiance","shroud"].forEach((k) =>{ delete S.mode[k]; }); } else delete S.mode; }/* v22: Rage, Sacred Weapon, and Celestial Revelation last minutes, Wild Shape hours */
+const cm=concRest(kind), st=sitReset(kind==='short'?'short':'long')||!!cm||!!S.mode||!!S.shift;/* st: numbers or switches changed, draw the sheet again */ if(kind!=='short'){ aidEnd(); delete S.xs; delete S.wr; } const ex0=num(S.exh,0), hp14=(kind!=="short"&&x14())?hdPlan():null;/* v94 */ if(S.mode){ if(kind==="short"){ ["rage","sacred","wings","radiance","shroud"].forEach((k) =>{ delete S.mode[k]; }); } else delete S.mode; }/* v22: Rage, Sacred Weapon, and Celestial Revelation last minutes, Wild Shape hours */
   D.res.forEach((r) =>{
     let u=num(S.used[r.k],0);
     if(kind==="short"){ if(r.reset==="short") u=0; else if(r.reset==="short1"||r.srN) u=Math.max(0,u-(r.srN||1)); }    else if(hp14&&hp14[r.k]!=null) u=Math.max(0,u-hp14[r.k]);/* v94: 2014, half of the Hit Dice come back */
     else { if(r.reset!=="none") u=0; }
     S.used[r.k]=u;
   });
-  return /** @type {any} */ ({ex0});
+  return /** @type {any} */ ({ex0, st, cm});
 }
-function doRestStep2(kind, ex0, quiet){
+function doRestStep2(kind, ex0, quiet, st){
   if(S.mw) delete S.mw;/* Magic Weapon lasts 1 hour: any rest ends it */ if(S.shift) S.shift=0; S.lastDmg=null;
   if(kind==="short"){ if(!quiet) toast("Short Rest: uses restored."); }
   else { const before=S.hp; S.hp=D.hpmax; S.tmp=0; S.ds=[0,0]; if(S.exh>Math.max(0,num(D.exhMin,0))) S.exh--; if(S.hp>before) flash("healed"); if(hasFeat("Resourceful")&&!S.insp){ S.insp=true; try{ renderTiles(); }catch(er){} }/* v21 RU54 */ if(!quiet) toast(x14()?"Long Rest: Hit Points, up to half of your Hit Dice, and every use restored.":"Long Rest: Hit Points, Hit Dice, and every use restored."); }  save(); syncHP(); syncLU(); renderConds();
-  if(kind!=="short"&&ex0>0){ try{ renderAll(); }catch(er){} }/* v94: a lower Exhaustion level changes Speed, checks, and (2014) the Hit Point maximum, so the sheet is worked out again */
+  if(st||(kind!=="short"&&ex0>0)){ try{ renderAll(); }catch(er){} }/* v94: a lower Exhaustion level changes Speed, checks, and (2014) the Hit Point maximum, so the sheet is worked out again */
 }
 document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("[data-campadd]"); if(!b) return; e.preventDefault(); const t=[].slice.call(document.querySelectorAll("[data-tab='p-desc'],[data-go='6']")).filter((x) =>{ return x.offsetParent; })[0]; if(t) t.click(); setTimeout(() =>{ const i=$("#n-camp"); if(i){ i.scrollIntoView({block:"center"}); i.focus(); } },450); });/* T10 */
 ["#notesBody","#descBody"].forEach((sel) =>{ const nb=$(sel); if(nb) nb.addEventListener("input",(e) =>{/* v23: Description tab too */
@@ -76,21 +77,21 @@ document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.clo
 })();
 function anonFn1_(amt, nudge, inp){ let a=amt(); if(!a){nudge();return;}
  const _anonFn1_Step1=anonFn1_Step1(a, inp);
- const {a0, fromTmp, before, z0}=_anonFn1_Step1;
+ const {a0, fromTmp, before, z0, wd}=_anonFn1_Step1;
  let {cm}=_anonFn1_Step1;
  a=_anonFn1_Step1.a;
-    anonFn1_Step2(before, z0, a0, fromTmp, cm); }
+    if(wd) renderAll(); anonFn1_Step2(before, z0, a0, fromTmp, cm+wd); }
 function anonFn1_Step1(a, inp){
-undoMark("Damage"); const a0=a, fromTmp=Math.min(S.tmp,a); S.tmp-=fromTmp; a-=fromTmp; const before=S.hp; S.hp=Math.max(0,S.hp-a); S.lastDmg={a:a0,hp:before-S.hp,tmp:fromTmp}; if(S.hp<before){ flash("hit"); hpFloat("\u2212"+(before-S.hp),"dmg"); } else if(fromTmp) hpFloat("\u2212"+fromTmp+" temp","tmp"); inp.value="";
+undoMark("Damage"); const a0=a, fromTmp=Math.min(S.tmp,a); S.tmp-=fromTmp; a-=fromTmp; const before=S.hp; S.hp=Math.max(0,S.hp-a); S.lastDmg={a:a0,hp:before-S.hp,tmp:fromTmp}; const wd=before>0&&S.hp===0?wardCatch():""; if(wd) S.lastDmg.wd=1;/* Death Ward on you: 1 Hit Point instead */ if(S.hp<before){ flash("hit"); hpFloat("\u2212"+(before-S.hp),"dmg"); } else if(fromTmp) hpFloat("\u2212"+fromTmp+" temp","tmp"); inp.value="";
     let cm="", z0=before===0&&a>0&&S.ds&&S.ds[1]<3&&!(S.exh>=6); if(z0){ S.ds=S.ds.slice(); if(S.ds[0]>=3) S.ds[0]=0; S.ds[1]=Math.min(3,S.ds[1]+1); }/* v32 p26: damage at 0 Hit Points is a failure */
     if(before>0&&S.hp===0) __set_DS_OVER(Math.max(0,a-before)>=D.hpmax?a-before:0);
-    if(concOf()&&S.hp===0) cm=" "+concEnd("0 Hit Points"); save(); syncHP(); renderConds();
-  return /** @type {any} */ ({a0, fromTmp, before, cm, z0, a});
+    if(concOf()&&S.hp===0){ S.lastDmg.cn=concOf(); cm=" "+concEnd("0 Hit Points"); } save(); syncHP(); renderConds();
+  return /** @type {any} */ ({a0, fromTmp, before, cm, z0, a, wd});
 }
 function anonFn1_Step2(before, z0, a0, fromTmp, cm){
     if(before>0 && S.hp===0){ toastU("0 Hit Points. Start making Death Saving Throws."+cm); try{ martyrZero(); }catch(er){} if(lateGet("mq").matches&&lateGet("curPage")!==0&&!sheet.classList.contains("on")) hpOpen(); else if(!sheet.classList.contains("on")) setTimeout(() =>{ const g=document.getElementById("dsGuide"); if(g&&g.scrollIntoView) g.scrollIntoView({block:"nearest",behavior:REDUCE?"auto":"smooth"}); },480); }
     else if(z0) toastU("Took "+a0+" damage at 0 Hit Points: one Death Saving Throw failure ("+S.ds[1]+" of 3)."+(S.ds[1]>=3?" Your character dies.":" A Critical Hit counts as two: use Critical Hit under Death Saves."));
-    else toastU("Took "+a0+" damage"+(fromTmp?" ("+fromTmp+" from Temporary Hit Points)":"")+".");
+    else toastU("Took "+a0+" damage"+(fromTmp?" ("+fromTmp+" from Temporary Hit Points)":"")+"."+cm);
     if(concOf()) concCheck(a0);
 }
 function uiGlobalClickDelegationAnonStep1(){

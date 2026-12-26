@@ -1,4 +1,4 @@
-import {activeConds,barTo,bindLive,cfFlags,concOf,ico,lateGet,lateSet,ohSync,openSheet,pipSync,renderConds,showEntry,spIx,toastU,undoMark} from "./00a-reg-late-ports.js";import {C,S,save} from "./04-logic-storage.js";import {x14} from "./03-data-glossary.js";
+import {activeConds,barTo,bindLive,cfFlags,concOf,halfH,ico,lateGet,lateSet,ohSync,openSheet,pipSync,renderConds,showEntry,spIx,toastU,undoMark} from "./00a-reg-late-ports.js";import {C,S,save} from "./04-logic-storage.js";import {x14} from "./03-data-glossary.js";
 import {$,clamp,esc,num} from "./05-logic-helpers.js";
 import {D} from "./06-logic-derivation.js";
 import {REDUCE,spring} from "./07-ui-theme-contrast-spring.js";
@@ -35,8 +35,11 @@ export function syncHP(instant){
   $("#death").classList.toggle("on", S.hp===0);
   Array.prototype.forEach.call(document.querySelectorAll(".vitals,#hpBox,#vbHp"),(x) =>{ x.classList.toggle("hp0",S.hp===0); });/* v50: a slow red pulse at 0 */
   if(S.hp>0) S.ds=[0,0];
-  syncDeath(); vbSync();
+  halfSync(); syncDeath(); vbSync();
 }
+/* the "take half" buttons under the damage box: only for characters with such a feature (34d) */
+let halfNow="";
+function halfSync(){ const b=document.getElementById("hpHalf"), h=halfH(); if(!b||h===halfNow) return; halfNow=h; b.hidden=!h; render(raw(h),b); }
 /* v30 RU87, RU84: play bar on phones (HP, Temp HP, AC, conditions with Exhaustion, Concentration, Heroic Inspiration) */
 export function vbSync(){
  const {vb}=vbSync2Step1(); if(vbSyncPart1(vb)) return;

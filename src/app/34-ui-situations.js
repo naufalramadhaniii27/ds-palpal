@@ -1,11 +1,23 @@
-import {bindLive,renderAll} from "./00a-reg-late-ports.js";import {C,S,save} from "./04-logic-storage.js";import {esc,toast} from "./05-logic-helpers.js";import {D} from "./06-logic-derivation.js";import {used} from "./08-ui-render-sheet-and-actions.js";import {dtC,featAll} from "./08b-ui-render-summaries-actions.js";import {refreshEntry} from "./12-ui-bottom-sheet-modal.js";import {akIcon,atkKind} from "./23-ui-uses-items-coins-rest-spell-dc.js";import {hasFeat,lvOf} from "./32b-logic-play-concentration-casting.js";import {toastU,undoMark} from "./32-logic-play-undo-actions.js";import {modeOn} from "./33-logic-play-rage-conditions.js";import {env} from "./00-env.js";
+import {bindLive,renderAll} from "./00a-reg-late-ports.js";import {C,S,save} from "./04-logic-storage.js";import {esc,toast} from "./05-logic-helpers.js";import {D} from "./06-logic-derivation.js";import {used} from "./08-ui-render-sheet-and-actions.js";import {dtC,featAll} from "./08b-ui-render-summaries-actions.js";import {refreshEntry} from "./12-ui-bottom-sheet-modal.js";import {akIcon,atkKind} from "./23-ui-uses-items-coins-rest-spell-dc.js";import {hasFeat,lvOf,spIx} from "./32b-logic-play-concentration-casting.js";import {toastU,undoMark} from "./32-logic-play-undo-actions.js";import {modeOn} from "./33-logic-play-rage-conditions.js";import {env} from "./00-env.js";
 bindLive("sitAtk",{get:function(){return sitAtk;}});
 bindLive("sitCardH",{get:function(){return sitCardH;}});
 bindLive("sitDiceRows",{get:function(){return sitDiceRows;}});
+bindLive("sitIsOn",{get:function(){return sitIsOn;}});
 bindLive("sitNum",{get:function(){return sitNum;}});
 bindLive("sitReset",{get:function(){return sitReset;}});
+bindLive("sitTurnOn",{get:function(){return sitTurnOn;}});
+bindLive("sitUse",{get:function(){return sitUse;}});
+/* one row: f feature names (src: only from that book), or sp a spell name (shown while the character has the spell or the row is on). g group, t kind (on switch, used
+   once, act button, auto, rem reminder), rs what clears it, s text, e/ef numbers, dice an extra damage row (chip its label), cost the use that turning it on spends,
+   once: using its damage row ends it, dc: the save DC in the text */
 const SIT=[
  /* in combat */
+ {k:"shieldsp",sp:"Shield",n:"Shield",g:"c",t:"on",rs:"turn",s:"+5 AC until the start of your next turn, also against the attack that triggered it. Magic Missile does no damage to you.",e:{ac:5}},
+ {k:"deathward",sp:"Death Ward",n:"Death Ward",g:"c",t:"on",rs:"long",s:"Lasts 8 hours. While it is on you, the first time damage would drop you to 0 Hit Points you drop to 1 instead, and the ward ends."},
+ {k:"pulldeath",f:["Circle of Mortality"],src:/^RHW\b/,n:"Pull of Death",g:"c",t:"used",rs:"turn",s:"Once per turn, when a spell or an attack roll of yours hits a creature that is missing Hit Points.",dice:function(){ return {dmg:lvOf("Cleric")>=11?"1d6":"1d4",type:"Necrotic"}; }},
+ {k:"pathgrave",f:["Path to the Grave"],src:/^RHW\b/,n:"Path to the Grave",g:"c",t:"on",rs:"turn",cost:"r-channel-divinity",once:1,chip:"Ends the curse",s:function(){ return "Bonus Action, one Channel Divinity. A creature within 30 ft has Disadvantage on attack rolls and saves until your next turn. A hit by you or an ally can end it for +"+lvOf("Cleric")+" damage."; },dice:function(){ return sitOn("pathgrave")?{dmg:String(lvOf("Cleric")),type:"Necrotic or Radiant"}:null; }},
+ {k:"pathgrave14",f:["Channel Divinity: Path to the Grave"],src:/^XGE\b/,n:"Path to the Grave",g:"c",t:"on",rs:"short",cost:"r-channel-divinity",s:"Action, one Channel Divinity. A creature within 30 ft is vulnerable to all damage of the next attack by you or an ally that hits it before your next turn ends. Then the curse ends."},
+ {k:"howl",f:["Howl"],src:/\bLupin\b/,n:"Howl",g:"c",t:"on",rs:"turn",cost:"x-howl",s:function(){ return "Bonus Action. Creatures you choose within 15 ft: Wisdom save, DC "+(8+D.pb+D.mod.CON)+", or Disadvantage on attack rolls and saves until the start of your next turn."; }},
  {k:"reckless",f:["Reckless Attack"],n:"Reckless Attack",g:"c",t:"on",rs:"turn",s:"Advantage on your Strength attacks. Attacks against you have Advantage too.",e:{atk:[{t:"ADV",m:"str"}]}},
  {k:"brutal",f:["Brutal Strike","Improved Brutal Strike"],n:"Brutal Strike",g:"c",t:"used",rs:"turn",s:function(){ return sitOn("reckless")?"Give up Advantage on one Strength attack for extra damage.":"Needs Reckless Attack. Give up Advantage for extra damage."; },dice:function(){ if(!sitOn("reckless")) return null; return {dmg:lvOf("Barbarian")>=17?"2d10":"1d10",type:"Weapon type"}; }},
  {k:"sneak",f:["Sneak Attack"],n:"Sneak Attack",g:"c",t:"used",rs:"turn",s:"Once per turn, with Advantage or an ally next to the target. Finesse or ranged weapon.",dice:function(){ return {dmg:Math.max(1,Math.ceil(lvOf("Rogue")/2))+"d6",type:"Weapon type"}; }},
@@ -87,7 +99,9 @@ function sitRead(){ const s=S&&S.sit; return s&&typeof s==="object"?{on:s.on||{}
 function sitSt(){ if(!S.sit||typeof S.sit!=="object") S.sit={}; const s=S.sit; if(!s.on) s.on={}; if(!s.used) s.used={}; if(!s.v) s.v={}; return s; }
 function sitRow(k){ return SIT.filter((r) =>{ return r.k===k; })[0]; }
 let SIT_FORCE=false;
-function sitHave(r){ return SIT_FORCE||r.f.some(hasFeat); }
+function sitHave(r){ return SIT_FORCE||(r.src?sitOwned(r):(r.f||[]).some(hasFeat))||(!!r.sp&&(spIx(r.sp)>=0||!!sitRead().on[r.k])); }
+/* the feature must come from the book in r.src: two books can print the same feature name with different rules */
+function sitOwned(r){ return featAll().some((x) =>{ return r.f.indexOf(x.f.n)>=0&&r.src.test(String(x.f.s||"")); }); }
 env.__sit={table:SIT,force:function(v){ SIT_FORCE=!!v; renderAll(); },n:function(){ return SIT.length; }};/* test hook */
 function sitPick(n){ let o=null; (C.features||[]).forEach((g) =>{ (g.items||[]).forEach((f) =>{ if(f.n!==n) return; const m=/\*\*Your choice\.\*\*\s*([^\n*]+)/.exec(String(f.d||f.full||"")); if(m) o=m[1].trim().replace(/\.$/,""); }); }); return o; }
 function sitOpts(r){ if(!r.o) return null; if(r.pick){ const p=sitPick(r.pick); if(p){ const m=r.o.filter((x) =>{ return p.toLowerCase().indexOf(x.toLowerCase())===0||x.toLowerCase().indexOf(p.toLowerCase())===0; }); if(m.length) return m; } } return r.o; }
@@ -95,7 +109,7 @@ function sitOpt(r,st){ const L=sitOpts(r); if(!L) return null; const v=(st||sitR
 function sitOn(k,st){ const r=sitRow(k); if(!r||!sitHave(r)) return false; st=st||sitRead(); if(!st.on[k]) return false; return !(r.rage&&!modeOn("rage")); }
 function sitEff(r,st){ let e=Object.assign({},r.e||{}); if(r.ef) e=Object.assign(e,r.ef()); const o=sitOpt(r,st); if(o&&r.oe&&r.oe[o]) e=Object.assign(e,r.oe[o]); if(e.bare&&e.fly&&sitArmored()) delete e.fly; return e; }
 function sitArmored(){ return /, (Light|Medium|Heavy) armor \(/.test((C.ac&&C.ac.baseSrc)||""); }/* v102: body armor worn, read from the AC source */
-function sitSum(r,st){ const o=sitOpt(r,st); if(o&&r.so&&r.so[o]){ let t=r.so[o]; if(r.oe&&r.oe[o]&&r.oe[o].bare&&sitArmored()) t+=" You wear armor now, so there is no Fly Speed."; return t; } const s=typeof r.s==="function"?r.s(st):r.s; if(s) return s; let T=""; (C.features||[]).forEach((g) =>{ (g.items||[]).forEach((f) =>{ if(!T&&r.f.indexOf(f.n)>=0) T=String(f.d||f.full||"").replace(/[*_]/g,"").replace(/\s+/g," ").trim(); }); }); return T.length>110?T.slice(0,107)+"...":T||"See the feature text."; }
+function sitSum(r,st){ const o=sitOpt(r,st); if(o&&r.so&&r.so[o]){ let t=r.so[o]; if(r.oe&&r.oe[o]&&r.oe[o].bare&&sitArmored()) t+=" You wear armor now, so there is no Fly Speed."; return t; } const s=typeof r.s==="function"?r.s(st):r.s; if(s) return s; let T=""; (C.features||[]).forEach((g) =>{ (g.items||[]).forEach((f) =>{ if(!T&&(r.f||[]).indexOf(f.n)>=0) T=String(f.d||f.full||"").replace(/[*_]/g,"").replace(/\s+/g," ").trim(); }); }); return T.length>110?T.slice(0,107)+"...":T||"See the feature text."; }
 /* numbers that change AC or Speed. kind = "ac" | "spd" */
 function sitNum(kind){ const st=sitRead(), out=[]; SIT.forEach((r) =>{ if(r.t!=="on"||!sitOn(r.k,st)) return; const e=sitEff(r,st); if(e[kind]) out.push({v:e[kind],s:r.n}); }); return out; }
 /* turned-on rows add their tags to the numbers. Called at the end of cfx() */
@@ -111,13 +125,14 @@ export function sitFx(o){ const st=sitRead(); o.atkS=[]; o.dice=[]; SIT.forEach(
       (e.res||[]).forEach((t) =>{ o.res.push({t:"Resistance",v:t,s:r.n}); });
       if(e.fly&&!o.fly) o.fly={v:"walk",s:r.n}; }
     sitAutoRes(o,r,st);
-    if(r.dice){ const d=r.dice(); if(d) o.dice.push({k:r.k,n:r.n+" damage",dmg:d.dmg,type:d.type,used:!!st.used[r.k]}); } }); }
+    if(r.dice){ const d=r.dice(); if(d) o.dice.push({k:r.k,n:r.n+" damage",dmg:d.dmg,type:d.type,used:!!st.used[r.k],chip:r.chip||"Once per turn"}); } }); }
 /* the tags on one attack row: the common ones, plus the situation tags that fit this weapon */
 export function sitAtk(a){ const f=D.cf||{}, base=(f.atk||[]).slice(), k=atkKind(a); (f.atkS||[]).forEach((x) =>{ const ok=x.m==="all"||(x.m==="str"&&a.ab==="STR"&&k!=="spell")||(x.m==="melee"&&(k==="melee"||k==="unarmed"))||(x.m==="ranged"&&k==="ranged"); if(ok) base.push(x); }); return base; }
 export function sitReset(kind){ const s=S.sit; if(!s) return false; let ch=false, rank={turn:1,short:2,long:3}[kind]||3;
   SIT.forEach((r) =>{ const need=r.rs==="turn"?1:r.rs==="short"?2:3; if(rank<need) return; if(s.on&&s.on[r.k]){ delete s.on[r.k]; ch=true; } if(s.used&&s.used[r.k]){ delete s.used[r.k]; ch=true; } if(s.v&&s.v[r.k+"_r"]&&need<=rank){ delete s.v[r.k+"_r"]; ch=true; } });
   return ch; }
-function sitFind(r){ let fa=featAll(), x=null; r.f.forEach((n) =>{ if(!x) x=fa.filter((q) =>{ return q.f.n===n; })[0]; }); return x; }
+/* the card a row opens: its spell, or the first of its features on this sheet */
+function sitSpec(r){ if(r.sp){ const i=spIx(r.sp); return i>=0?"sp:"+i:""; } const fa=featAll(), x=(r.f||[]).map((n) =>{ return fa.filter((q) =>{ return q.f.n===n; })[0]; }).filter(Boolean)[0]; return x?"f:"+x.gi+"."+x.fi:""; }
 function sitOpenG(g){ const st=sitRead(); return SIT_OPEN[g]!=null?SIT_OPEN[g]:(g==="c"||SIT.some((r) =>{ return r.g===g&&r.t==="on"&&st.on[r.k]&&sitHave(r); })); }
 var SIT_OPEN={};
 function sitCtl(r,on,used){ let ctl="";
@@ -126,7 +141,7 @@ function sitCtl(r,on,used){ let ctl="";
   else if(r.t==="act") ctl='<button type="button" class="btn sm sit-ac press" data-sit="act:'+r.k+'">'+esc(r.lab)+'</button>';
   else if(r.t==="auto") ctl='<span class="sit-ck'+(r.when()?' on':'')+'">'+(r.when()?"Active":"Off")+'</span>';
   return ctl; }
-function sitRowH(r,st){ let on=(r.t==="on"&&sitOn(r.k,st))||(r.t==="auto"&&!!r.when()), used=r.t==="used"&&!!st.used[r.k], fx=sitFind(r), nm=fx?'<button type="button" class="tx sit-n" data-info="f:'+fx.gi+'.'+fx.fi+'">'+esc(r.n)+'</button>':'<b class="sit-n">'+esc(r.n)+'</b>', ctl="";
+function sitRowH(r,st){ let on=(r.t==="on"&&sitOn(r.k,st))||(r.t==="auto"&&!!r.when()), used=r.t==="used"&&!!st.used[r.k], fx=sitSpec(r), nm=fx?'<button type="button" class="tx sit-n" data-info="'+fx+'">'+esc(r.n)+'</button>':'<b class="sit-n">'+esc(r.n)+'</b>', ctl="";
   ctl=sitCtl(r,on,used);
   const oo=r.t==="on"&&on&&sitOpts(r), ov=oo?sitOpt(r,st):null;
   const opts=oo&&oo.length>1?'<div class="sit-o" role="group" aria-label="'+esc(r.n)+' option">'+oo.map((x) =>{ return '<button type="button" class="chip press'+(x===ov?' on':'')+'" aria-pressed="'+(x===ov)+'" data-sit="opt:'+r.k+':'+esc(x)+'">'+esc(x)+'</button>'; }).join("")+'</div>':'';
@@ -141,12 +156,12 @@ function sitCardH(){ const st=sitRead(), rows=SIT.filter(sitHave); if(!rows.leng
 export function sitCombatH(){ const st=sitRead(), rows=SIT.filter((r) =>{ return sitHave(r)&&r.g==="c"&&r.t!=="rem"&&r.t!=="auto"; }).filter((r) =>{ return r.t!=="on"||!r.rage||modeOn("rage"); }); if(!rows.length) return "";
   return '<div class="conds cbc sit-q">'+rows.map((r) =>{ const on=r.t==="on"?sitOn(r.k,st):r.t==="used"?!!st.used[r.k]:false;
     return '<button type="button" class="chip mode'+(on?' on':'')+' press" '+(r.t==="act"?'':'aria-pressed="'+on+'" ')+'data-sit="'+(r.t==="on"?'on':r.t==="used"?'used':'act')+':'+r.k+'">'+esc(r.n)+(r.t==="used"&&on?' (used)':'')+'</button>'; }).join("")+'<button type="button" class="chip add press" data-sit="turn">New turn</button></div>'; }
-function sitDiceRows(){ return ((D.cf||{}).dice||[]).map((x) =>{ return '<div class="arow xd sit-d"><div class="an">'+akIcon("feature")+'<b class="tx">'+esc(x.n)+'</b><span class="apr"><span class="apc"><span>Once per turn</span></span></span></div><span class="abox" data-l="Use"><button type="button" class="sit-ck press'+(x.used?' on':'')+'" aria-pressed="'+x.used+'" data-sit="used:'+x.k+'">'+(x.used?"Used":"Ready")+'</button></span><span class="abox wide" data-l="Damage"><span class="'+dtC(x.type)+'">'+esc(x.dmg)+'</span><small class="'+dtC(x.type)+'">'+esc(x.type)+'</small></span><span class="arng" data-l="Range">--</span></div>'; }).join(""); }
+function sitDiceRows(){ return ((D.cf||{}).dice||[]).map((x) =>{ return '<div class="arow xd sit-d"><div class="an">'+akIcon("feature")+'<b class="tx">'+esc(x.n)+'</b><span class="apr"><span class="apc"><span>'+esc(x.chip)+'</span></span></span></div><span class="abox" data-l="Use"><button type="button" class="sit-ck press'+(x.used?' on':'')+'" aria-pressed="'+x.used+'" data-sit="used:'+x.k+'">'+(x.used?"Used":"Ready")+'</button></span><span class="abox wide" data-l="Damage"><span class="'+dtC(x.type)+'">'+esc(x.dmg)+'</span><small class="'+dtC(x.type)+'">'+esc(x.type)+'</small></span><span class="arng" data-l="Range">--</span></div>'; }).join(""); }
 function sitActiveLine(){ const st=sitRead(), L=SIT.filter((r) =>{ return r.t==="on"&&sitOn(r.k,st); }).map((r) =>{ const o=sitOpt(r,st); return r.n+(o&&r.o&&r.o.length>1?" ("+o+")":""); }); return L.length?'<p class="sit-act">Active: '+esc(L.join(", "))+'</p>':""; }
 function sitRoll(r,st){ const d=function(n){ return 1+Math.floor(Math.random()*n); };
   if(r.roll==="surge"){ const a=d(20); if(a<20){ st.v.surge_r="Rolled "+a+": no surge."; } else { const b=d(100), i=Math.min(SIT_SURGE.length-1,Math.floor((b-1)/2)); st.v.surge_r="Rolled 20. Surge "+b+": "+SIT_SURGE[i]; } st.used[r.k]=1; return st.v.surge_r; }
   if(r.roll==="spirit"){ const bd=lvOf("Bard")>=15?12:lvOf("Bard")>=10?10:lvOf("Bard")>=5?8:6, n=d(bd), t=SIT_SPIRIT[Math.min(SIT_SPIRIT.length,n)-1].replace(/\{d\}/g,"d"+bd); st.v.spirit_r="d"+bd+" rolled "+n+". "+t; return st.v.spirit_r; } return ""; }
-function sitDo(spec){
+export function sitDo(spec){
  const _sitDo2Step1=sitDo2Step1(spec);
  const {p, kind, k, r}=_sitDo2Step1;
  let {st}=_sitDo2Step1;
@@ -158,9 +173,18 @@ function sitDo(spec){
   if(kind==="used"){ sitDoUsed(p, k, r, st); return; }
   if(kind==="opt"){ sitDoOpt(p, k, r, st); return; }
   if(kind==="act"){ sitDoAct(p, k, r, st); return; } }
-function sitDoOn(p, k, r, st){ if(!st.on[k]){ if(r.rage&&!modeOn("rage")){ toast("Turn on Rage first."); return; } undoMark(r.n); st.on[k]=1; const L=sitOpts(r); if(L&&!st.v[k]) st.v[k]=L[0]; } else { undoMark("End "+r.n); delete st.on[k]; } save(); renderAll(); refreshEntry(); toastU(r.n+(st.on[k]?" is on.":" is off.")); return; 
+/* the use a row costs: null when nothing is left, else a text for the toast */
+function sitPay(r){ if(!r.cost) return ""; const q=(D.res||[]).filter((x) =>{ return x.k===r.cost; })[0]; if(!q) return ""; const left=q.max-used(q.k,q.max); if(left<1){ toast("No "+q.n+" uses left."); return null; }
+  return " One use of "+q.n+" spent, "+(left-1)+" left."; }
+/* turn a row on from another place (a cast, a feature card): no Undo step and no redraw of its own */
+export function sitSet(k,on){ const st=sitSt(); if(on) st.on[k]=1; else delete st.on[k]; }
+export function sitIsOn(k){ return !!sitRead().on[k]; }
+export function sitTurnOn(k){ if(!sitIsOn(k)) sitDo("on:"+k); }
+/* a Use button of a counter that belongs to one row (Howl): the row spends the use and turns on. Channel Divinity has several effects, so it keeps its own button */
+function sitUse(k){ const r=SIT.filter((x) =>{ return x.cost===k&&k!=="r-channel-divinity"&&sitHave(x); })[0]; if(!r||sitIsOn(r.k)) return false; sitDo("on:"+r.k); return true; }
+function sitDoOn(p, k, r, st){ let pay=""; if(!st.on[k]){ if(r.rage&&!modeOn("rage")){ toast("Turn on Rage first."); return; } pay=sitPay(r); if(pay===null) return; undoMark(r.n); if(pay) S.used[r.cost]=used(r.cost,99)+1; st.on[k]=1; const L=sitOpts(r); if(L&&!st.v[k]) st.v[k]=L[0]; } else { undoMark("End "+r.n); delete st.on[k]; } save(); renderAll(); refreshEntry(); toastU(r.n+(st.on[k]?" is on."+pay:" is off.")); return; 
 }
-function sitDoUsed(p, k, r, st){ undoMark(r.n); if(st.used[k]) delete st.used[k]; else st.used[k]=1; save(); renderAll(); toastU(r.n+(st.used[k]?" used.":" ready again.")); return; 
+function sitDoUsed(p, k, r, st){ undoMark(r.n); if(r.once&&st.on[k]){ const d=r.dice(); delete st.on[k]; save(); renderAll(); refreshEntry(); toastU(r.n+": the hit deals "+(d?d.dmg+" extra "+d.type:"extra")+" damage. It ends."); return; } if(st.used[k]) delete st.used[k]; else st.used[k]=1; save(); renderAll(); toastU(r.n+(st.used[k]?" used.":" ready again.")); return; 
 }
 function sitDoOpt(p, k, r, st){ undoMark(r.n); st.v[k]=p.slice(2).join(":"); save(); renderAll(); return; 
 }

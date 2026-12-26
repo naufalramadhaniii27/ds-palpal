@@ -1,4 +1,4 @@
-import {bindLive,lateGet,renderAll,flash,syncHP,refreshEntry,ico,invKey,occOf,scOf} from "./00a-reg-late-ports.js";/* Responsibility: temporary features and spells, potions and charges use, ammunition. Split out of the former single file 32 in SOLID stage 9 (S); runs in the same order as before. */
+import {bindLive,lateGet,renderAll,flash,syncHP,syncLU,used,refreshEntry,ico,invKey,occOf,scOf} from "./00a-reg-late-ports.js";/* Responsibility: temporary features and spells, potions and charges use, ammunition. Split out of the former single file 32 in SOLID stage 9 (S); runs in the same order as before. */
 import {ABN} from "./02-data-default-character.js";import {C,S,save,saveC} from "./04-logic-storage.js";import {$,ask,bldGuard,bldSync,clamp,esc,invAt,num,sg,toast,viaBld,hpWord} from "./05-logic-helpers.js";import {D} from "./06-logic-derivation.js";import {env} from "./00-env.js";import {UNDO,toastU,undoMark} from "./32-logic-play-undo-actions.js";import {clsLvls,hasFeat} from "./32b-logic-play-concentration-casting.js";
 bindLive("ammoBonus",{get:function(){return ammoBonus;}});
 bindLive("ammoFor",{get:function(){return ammoFor;}});
@@ -20,16 +20,15 @@ function tmpBtn(v,src){ return '<button type="button" class="btn pri press" data
 function tmpFeatH(f){ const t=tmpFeat(f.n,f.d); if(!t) return ""; return '<div class="info-h">Temporary Hit Points</div><p class="info-d"><b>'+t.v+'</b>: '+esc(t.s)+'. They do not add to Temporary Hit Points you already have. You keep the higher number.</p><div class="spcast">'+tmpBtn(t.v,f.n)+'</div>'; }
 function tmpSpellH(x,lv){ const L=Math.max(x.l||1,lv||x.l||1);
   if(x.n==="Armor of Agathys"){ const v=5*L; return '<div class="info-h">Temporary Hit Points</div><p class="info-d"><b>'+v+'</b> at level '+L+' (5 per slot level).</p><div class="spcast">'+tmpBtn(v,x.n)+'</div>'; }
-  if(x.n==="False Life"){ const add=4+5*(L-1); return '<div class="info-h">Temporary Hit Points</div><p class="info-d">2d4 + '+add+' at level '+L+'. Roll 2d4 and type the dice total.</p><div class="iuse"><input type="number" min="2" max="8" inputmode="numeric" data-tmpdice="'+add+'" placeholder="2d4" aria-label="2d4 total"><button type="button" class="btn pri press" data-tmproll="'+add+'" data-tmpsrc="'+esc(x.n)+'">Apply</button></div>'; }
   if(x.n==="Heroism"){ const m=Math.max(0,scOf(x).mod||0); return '<div class="info-h">Temporary Hit Points</div><p class="info-d">The target gains <b>'+m+'</b> (your spellcasting modifier) at the start of each of its turns.</p><div class="spcast">'+tmpBtn(m,x.n)+'</div>'; }
   return ""; }
+/* features whose Temporary Hit Points are the use itself: applying them marks the use */
+function tmpUse(src){ if(src!=="Inspiring Leader"&&src!=="Chef") return; const r=(D.res||[]).filter((q) =>{ return q.f===src; })[0]; if(r&&used(r.k,r.max)<r.max) S.used[r.k]=used(r.k,r.max)+1; }
 export function tmpApply(v,src,join){ v=Math.max(0,Math.round(v)); if(!v){ toast("No Temporary Hit Points to apply."); return; }
-  const go=function(){ if(join&&UNDO) UNDO.A=null; else undoMark("Temporary Hit Points"); S.tmp=v; save(); syncHP(); refreshEntry(); toastU("Temporary Hit Points: "+v+" ("+src+")."); };
+  const go=function(){ if(join&&UNDO) UNDO.A=null; else undoMark("Temporary Hit Points"); S.tmp=v; tmpUse(src); save(); syncHP(); syncLU(); refreshEntry(); toastU("Temporary Hit Points: "+v+" ("+src+")."); };
   if(S.tmp>0){ ask("You have "+S.tmp+" Temporary Hit Points. They do not stack with the "+v+" from "+src+". Keep the ones you have, or take the new ones?","Take "+v,go,["Keep "+S.tmp,function(){}]); return; }/* v21 i1, i4 */
   go(); }
-document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("[data-tmpapply],[data-tmproll]"); if(!b) return; e.preventDefault(); e.stopPropagation();
-  if(b.hasAttribute("data-tmpapply")){ tmpApply(+b.getAttribute("data-tmpapply"),b.getAttribute("data-tmpsrc")); return; }
-  const inp=b.parentNode.querySelector("[data-tmpdice]"), d=Math.floor(num(inp&&inp.value,0)); if(d<2||d>8){ toast("Type the 2d4 total, 2 to 8."); if(inp) inp.focus(); return; } tmpApply(d+(+b.getAttribute("data-tmproll")),b.getAttribute("data-tmpsrc")); },true);
+document.addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("[data-tmpapply]"); if(!b) return; e.preventDefault(); e.stopPropagation(); tmpApply(+b.getAttribute("data-tmpapply"),b.getAttribute("data-tmpsrc")); },true);
 
 /* ---------- RU51 consumables: potions, scrolls, ammunition ---------- */
 const POT={"":"2d4 + 2",Greater:"4d4 + 4",Superior:"8d4 + 8",Supreme:"10d4 + 20"};

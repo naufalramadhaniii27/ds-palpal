@@ -1,6 +1,6 @@
 import {bindLive} from "./00a-reg-late-ports.js";import {ABN} from "./02-data-default-character.js";
 import {C,FROZEN} from "./04-logic-storage.js";
-import {esc,num,sg,toast} from "./05-logic-helpers.js";
+import {dmgRoll,esc,num,sg,toast} from "./05-logic-helpers.js";
 import {D} from "./06-logic-derivation.js";
 import {uiGet} from "./07-ui-theme-contrast-spring.js";
 import {LEARN_LINK,__set_navStack,navStack,openSheet} from "./12-ui-bottom-sheet-modal.js";
@@ -17,7 +17,7 @@ bindLive("wdOpen",{get:function(){return wdOpen;}});
    U47 coach mode (Settings, off by default): the first time a kind of rule is opened on the sheet, one plain sentence explains it
    above the panel, with the Learn this link. Each sentence shows once (cs-coach {on, seen}). No reminders, no streaks (U30). */
 function wdRows(){ const r=[], at=C.attacks||[];
-  at.forEach((a,i) =>{ const d=D.atk&&D.atk[i]; if(!d) return; r.push({g:"Attack",t:a.n,d:"1d20 "+sg(d.hit),n:"To hit: reach the target's Armor Class"}); if(d.dmg) r.push({g:"Damage",t:a.n,d:String(d.dmg),n:"Only after a hit. A Critical Hit (20) rolls these dice twice"}); });
+  at.forEach((a,i) =>{ const d=D.atk&&D.atk[i]; if(!d) return; r.push({g:"Attack",t:a.n,d:"1d20 "+sg(d.hit),n:"To hit: reach the target's Armor Class"}); if(d.dmg) r.push({g:"Damage",t:a.n,d:dmgRoll(d),n:"Only after a hit. A Critical Hit (20) rolls these dice twice"}); });
   if(C.spellcasting) r.push({g:"Spell",t:"Spell attack",d:"1d20 "+sg(D.dc-8),n:"For spells that make an attack roll"},{g:"Spell",t:"Spell save DC",d:"Others roll against "+D.dc,n:"You do not roll: the target makes the save"});
   RB_AB.forEach((k) =>{ if(D.save&&D.save[k]!=null) r.push({g:"Saving throw",t:ABN[k]+" save",d:"1d20 "+sg(D.save[k]),n:"When an effect says to make a "+ABN[k]+" saving throw"}); });
   (C.skills||[]).forEach((s,i) =>{ if(D.skill&&D.skill[i]!=null) r.push({g:"Check",t:s.n,d:"1d20 "+sg(D.skill[i]),n:"When the DM asks for a "+s.n+" check"}); });

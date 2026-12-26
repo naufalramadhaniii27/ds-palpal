@@ -1,10 +1,10 @@
-import {bindLive,chgApply,chgRows,hasFeat,hdHeal,lateGet,lateSet,longExtraH,periOn,recList,recSum,shortChg,shortExtraH,slotUsed,toastU,undoMark} from "./00a-reg-late-ports.js";/* Responsibility: short and long rest: dialog, recovery, summary and takeRest. Split out of the former single file in SOLID stage 3 (S); runs in the same order as before.
+import {bindLive,chgApply,chgRows,hasFeat,hdHeal,lateGet,lateSet,longExtraH,periOn,recList,recSum,restBoon,shortChg,shortExtraH,slotUsed,toastU,undoMark} from "./00a-reg-late-ports.js";/* Responsibility: short and long rest: dialog, recovery, summary and takeRest. Split out of the former single file in SOLID stage 3 (S); runs in the same order as before.
    Touches page globals only through env: __coinTotal, __coinsFor, __coinsNow, __ico, __icoCls, __icoItem, __icoText, __miRoll, __openRest. Shared names with other modules come from the imports below, late names through __R. */
 import {hdPlan,x14} from "./03-data-glossary.js";
 import {C,S,save} from "./04-logic-storage.js";
 import {$,esc,num,sg,toast,hpWord} from "./05-logic-helpers.js";
 import {B,D,derive} from "./06-logic-derivation.js";
-import {syncLU} from "./08b-ui-render-summaries-actions.js";import {used} from "./08-ui-render-sheet-and-actions.js";
+import {syncLU} from "./08b-ui-render-summaries-actions.js";import {syncHP} from "./09-ui-hit-points-playbar-death-saves.js";import {used} from "./08-ui-render-sheet-and-actions.js";
 import {__set_navStack,openSheet,sheetMode} from "./12-ui-bottom-sheet-modal.js";
 import {closeSheet} from "./13b-ui-detail-spell-targets-render.js";
 import {doRest} from "./19-ui-global-click-delegation.js";
@@ -72,7 +72,7 @@ function longRec(){
 function longRecStep1(){
 let sl=(D.res||[]).filter((r) =>{return /^s\d$/.test(r.k)||r.k==="pact"}).reduce((t,r) =>{return t+used(r.k,r.max)},0), hdu=hdRows().reduce((t,r) =>{return t+used(r.k,r.max)},0),
       oth=(D.res||[]).filter((r) =>{ return r.reset!=="none"&&!/^s\d$|^pact$|^hd/.test(r.k)&&used(r.k,r.max)>0; }).map((r) =>{return r.n});
-  let hpTo=D.hpmax; if(lateGet("restX").hpReset&&(num(S.hpMod,0)||num(S.hpOver,0)>0)) hpTo=Math.max(1,(B.hp&&B.hp.parts||[]).filter((p) =>{ return p.l!=="Max HP modifier"&&p.l!=="Set by you"; }).reduce((t,p) =>{ return t+num(p.v,0); },0));/* v21 i2 */
+  let hpTo=num(S.hpOver,0)>0?D.hpmax:Math.max(1,D.hpmax-num(S.aid,0))/* Aid ends with the rest */; if(lateGet("restX").hpReset&&(num(S.hpMod,0)||num(S.hpOver,0)>0)) hpTo=Math.max(1,(B.hp&&B.hp.parts||[]).filter((p) =>{ return p.l!=="Max HP modifier"&&p.l!=="Set by you"; }).reduce((t,p) =>{ return t+num(p.v,0); },0));/* v21 i2 */
   let rec=[]; if(S.hp==null||S.hp<hpTo) rec.push("Hit Points to "+hpTo); if(x14()) hdu=hdPlan()._n; if(hdu) rec.push(hdu+" Hit "+(hdu>1?"Dice":"Die")); if(sl) rec.push(sl+" Spell Slot"+(sl>1?"s":"")); rec=rec.concat(oth);
   return /** @type {any} */ ({rec});
 }
@@ -130,12 +130,12 @@ export function takeRest(kind){ if(S.hp!=null&&S.hp<1){ toast("You need at least
     Object.keys(restSel).forEach((k) =>{ (restSel[k]||[]).forEach((v) =>{ if(!v) return; spent++; heal+=hdHeal(v); S.used[k]=num(S.used[k],0)+1; }); });
     if(chefV) heal+=chefV;
     const before=S.hp==null?D.hpmax:S.hp; if(restAuto&&heal) S.hp=Math.min(D.hpmax,before+heal);
-    doRest("short",true); const rec=[]; rl.forEach((q, i) => takeRestFn3(rec, q, i));
-    const nc=chgApply(shortChg()); save(); syncLU(); closeSheet();
-    takeRestPart2(spent, before, heal, rec, nc); restSumToast("short"); return; }
+    const ended=doRest("short",true); const rec=[]; rl.forEach((q, i) => takeRestFn3(rec, q, i));
+    const nc=chgApply(shortChg()), bn=restBoon(); save(); syncHP(); syncLU(); closeSheet();
+    takeRestPart2(spent, before, heal, rec, nc, ended+bn); restSumToast("short"); return; }
   takeRest2Step1(); }
 function takeRestPart1(picked, chefV){ return (lateGet("restX").chef&&picked&&(chefV<1||chefV>8)); }
-function takeRestPart2(spent, before, heal, rec, nc){ return (toastU("Short Rest taken."+(spent?" "+spent+" Hit "+(spent>1?"Dice":"Die")+" spent"+(restAuto?", "+(S.hp-before)+" "+hpWord(S.hp-before)+" regained.":", "+heal+" "+hpWord(heal)+" rolled (apply them yourself)."):" No Hit Dice spent.")+(rec.length?" "+rec.join(" "):"")+(nc?" Charges updated.":"")+(function(){ return takeRestFn4(); })())); }
+function takeRestPart2(spent, before, heal, rec, nc, bn){ return (toastU("Short Rest taken."+(spent?" "+spent+" Hit "+(spent>1?"Dice":"Die")+" spent"+(restAuto?", "+(S.hp-before)+" "+hpWord(S.hp-before)+" regained.":", "+heal+" "+hpWord(heal)+" rolled (apply them yourself)."):" No Hit Dice spent.")+(rec.length?" "+rec.join(" "):"")+(nc?" Charges updated.":"")+(function(){ return takeRestFn4(); })()+bn)); }
 function takeRest2Step1(){
   takeRestStep1();
 }
@@ -145,9 +145,9 @@ function takeRestFn3(rec, q,i){ const s=recSum(i); if(!s) return; const m=lateGe
 function takeRestFn4(){ const n=restNames(restDiff(RS0)); return n?" Restored: "+n+".":""; }
 function takeRestStep1(){
   undoMark("Long Rest");/* v21 RU57 */ RS0=restSnap();/* v32 p25 */ const lc=chgRows(["dawn","dusk","long"]), hr=lateGet("restX").hpReset&&(num(S.hpMod,0)||num(S.hpOver,0)>0);
-  if(hr){ delete S.hpMod; delete S.hpOver; derive(); }
-  doRest("long",true); const nc2=chgApply(lc); if(nc2){ save(); syncLU(); } closeSheet(); const LD=restDiff(RS0), ln=restNames(LD), hpx=LD.filter((x) =>{ return x[0]==="Hit Points"; })[0];
-  toastU("Long Rest taken."+(LD.length?" Restored: "+[hpx?"Hit Points ("+hpx[1]+")":""].concat(ln?[ln]:[]).filter(Boolean).join(", ")+".":" Everything was already full.")+(hr?" Maximum HP changes reset.":"")+(nc2?" Charges updated.":"")); restSumToast("long");
+  if(hr){ delete S.hpMod; delete S.aid; delete S.hpOver; derive(); }
+  const ended=doRest("long",true), nc2=chgApply(lc), bn=ended+restBoon(); if(nc2||bn){ save(); syncHP(); syncLU(); } closeSheet(); const LD=restDiff(RS0), ln=restNames(LD), hpx=LD.filter((x) =>{ return x[0]==="Hit Points"; })[0];
+  toastU("Long Rest taken."+(LD.length?" Restored: "+[hpx?"Hit Points ("+hpx[1]+")":""].concat(ln?[ln]:[]).filter(Boolean).join(", ")+".":" Everything was already full.")+(hr?" Maximum HP changes reset.":"")+(nc2?" Charges updated.":"")+bn); restSumToast("long");
 }
 env.__openRest=openRest;
 env.__coinsNow=coinsNow;

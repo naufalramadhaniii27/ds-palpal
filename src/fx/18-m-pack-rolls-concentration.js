@@ -14,6 +14,7 @@ const FXS18A={};
     if(!FXS18A.calm()) FXS18A.cp.animate([{opacity:0,transform:"translate(-50%,16px) scale(.96)"},{opacity:1,transform:"translate(-50%,0)"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"});
     let tm=setTimeout(() =>{ close(); },14000);
     function close(){ clearTimeout(tm); const c=FXS18A.cp; FXS18A.cp=null; if(!c) return; if(FXS18A.calm()){ rm(c); return; } c.animate([{opacity:1},{opacity:0,transform:"translate(-50%,10px)"}],{duration:220}).onfinish=function(){ rm(c); }; }
+    FXS18A.cpClose=close;
     FXS18A.cp.addEventListener("click",(e) =>{ if(e.target.closest("[data-cpx]")){ close(); return; } if(e.target.closest("[data-cpr]")&&FXS18A.MIr.roll){ clearTimeout(tm); FXS18A.MIr.roll({bon:bon},"","Concentration save (DC "+dc+")",(r) =>{ const ok=r.v>=dc;/* T11 D2: the roll may wait for the 3D dice */
         FXS18A.cp.querySelector(".mi-cpr").innerHTML='<strong class="'+(ok?"ok":"bad")+'">'+r.v+'</strong> '+(ok?"Concentration holds":"Concentration is broken"); FXS18A.J.add("conc","Concentration save "+r.v+" vs DC "+dc+(ok?", held":", broken")); clearTimeout(tm); tm=setTimeout(close,4000); }); } }); };
 })();
@@ -112,7 +113,9 @@ const FXS18A={};
   if(!MI||!document.body.animate) return;
   const {nf,rm,vis,esc,fx,ls,st}=FXH;
   addEventListener("click",(e) =>{ const b=e.target.closest&&e.target.closest("#dmgBtn"); if(!b) return; const amt=+((FXS18A.D.getElementById("hpAmt")||{}).value||0); if(!(amt>0)) return; const vc=FXS18A.D.getElementById("vbConc"); if(!vc||vc.hidden) return;
-    setTimeout(() =>{ FXS18A.conPrompt(Math.max(10,Math.floor(amt/2))); },700); },true);;
+    /* only while the question on the sheet is still open. Its answer closes the roll box too */
+    setTimeout(() =>{ if(FXS18A.D.querySelector(".ask")) FXS18A.conPrompt(Math.max(10,Math.floor(amt/2))); },700); },true);
+  addEventListener("click",(e) =>{ if(FXS18A.cp&&FXS18A.cpClose&&e.target.closest&&e.target.closest(".ask button")) FXS18A.cpClose(); },true);;
   FXS18A.setRnd=function setRnd(n){ try{ sessionStorage.setItem("mi-rnd-"+FXS18A.who(),n); }catch(e){} FXS18A.chip(); };;
   const shE=FXS18A.D.getElementById("sheet"); if(shE) new MutationObserver(() =>{ nf(FXS18A.chip); }).observe(shE,{attributes:true,attributeFilter:["class"]});
   const sbE=FXS18A.D.getElementById("sheetBody"); if(sbE) new MutationObserver(() =>{ const h=FXS18A.D.getElementById("sheetHead"); if(h&&!FXS18A.D.querySelector("#sheetBody .cmb")){ const c=h.querySelector(".mi-rnd"); if(c) rm(c); } else FXS18A.chip(); }).observe(sbE,{childList:true});

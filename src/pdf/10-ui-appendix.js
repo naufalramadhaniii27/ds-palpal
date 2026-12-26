@@ -16,6 +16,8 @@ function pxTrackRow(F, P, label, sub, name, value, h, opt){ opt = opt||{};
   let ls = 8.2, ss = 6.6; while(F.T.width(label,"SemiBold",ls)>room&&ls>6) ls -= 0.2; while(sub&&F.T.width(sub,"Regular",ss)>room&&ss>5) ss -= 0.2;
   F.cv.text(F.page, x, y+h/2+(sub?1.5:-2.8), label, "SemiBold", ls, PX_INK);
   if(sub) F.cv.text(F.page, x, y+h/2-7, sub, "Regular", ss, PX_GRAY);
+  /* one line of text shrinks to the box, so a long item name is never cut */
+  if(value&&!opt.multi&&!opt.center){ let vs = opt.size||8.5; while(F.T.width(String(value),"Medium",vs)>F.CW-lw-6&&vs>5) vs -= 0.2; opt = Object.assign({}, opt, {size:vs}); }
   P.addField(F.page, name, x+lw, y, F.CW-lw, h, value, opt);
   F.y = y-6; }
 pxAddPart({id:"tracker", when:(M,ctx) =>{ return !!M.tracker&&!!ctx.F.form; }, title:"PLAY TRACKER", strip:() =>{ return "Type over these boxes during the session"; },

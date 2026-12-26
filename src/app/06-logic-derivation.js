@@ -1,8 +1,8 @@
-import {ammoBonus,atkKind,bindLive,carryOf,cfx,cuApply,cuK,cuNum,cuSpeed,lateGet,lateSet,scAdj,setOf,sitNum} from "./00a-reg-late-ports.js";// @ts-check
+import {ammoBonus,atkKind,bindLive,carryOf,cfx,cuApply,cuK,cuNum,cuSpeed,itNm,lateGet,lateSet,scAdj,setOf,sitNum} from "./00a-reg-late-ports.js";// @ts-check
 import {ABK,ABN} from "./02-data-default-character.js";
 import {x14} from "./03-data-glossary.js";
 import {C,S} from "./04-logic-storage.js";
-import {clamp,esc,mod,num,rich,senseList,sg} from "./05-logic-helpers.js";
+import {clamp,dmgRoll,esc,mod,num,rich,senseList,sg} from "./05-logic-helpers.js";
 
 bindLive("D",{get:function(){return D;},set:function(v){D=v;}});
 /* ================= DERIVATION WITH SOURCES ================= */
@@ -31,14 +31,19 @@ function deriveFn1(pb, CF, exhN, exP, a,i){
     deriveFn1Step3(amB, hp, i, a, hit, m, amN, cuA, cDo, dmg);
   }
 /* Magic Weapon (S.mw = {w: attack name, l: slot level}): +1, +2 at level 4, +3 at level 6, to attack and damage with that weapon */
-export function mwB(a){ const w=S.mw; if(!w||!a||w.w!==a.n) return 0; const l=num(w.l,2); return l>=6?3:l>=4?2:1; }
+export function mwB(a){ const w=S.mw; if(!w||!a||![a.n,a.of].some((n) =>{ return String(n||"").replace(/ \(thrown\)$/,"")===w.w; })) return 0; const l=num(w.l,2); return l>=6?3:l>=4?2:1; }
+/* an attack with a melee weapon you hold, also when a cantrip makes it (Sacred Weapon) */
+function heldMelee(a){ return (a.sp||!/^Cantrip/.test(a.sub||""))&&a.n!=="Unarmed Strike"&&atkKind(a)==="melee"; }
+/* x: the extra dice of every hit (xdice with on). Other xdice need a target or a use, the note of the row tells which */
+function atkNums(a,o){ const x=(a.xdice||[]).filter((q) =>{ return q.on; }); if(x.length) o.x=x; return o; }
+function atkMoreParts(d){ return (d.x||[]).map((q) =>{ return {l:"Extra damage", v:q.d+" "+q.t, note:q.s+", on every hit", raw:true}; }); }
 function deriveFn1Step1(a, pb, CF, exhN, exP){
     const m=D.mod[a.ab]||0, hp=[part(ABN[a.ab]+" modifier", m, ABN[a.ab]+" score "+D.score[a.ab])];
     if(a.prof) hp.push(part("Proficiency Bonus", pb, "Proficient with this weapon"));
     if(num(a.misc,0)) hp.push(part(a.miscSrc||"Other bonus", num(a.misc)));
     if(mwB(a)) hp.push(part("Magic Weapon", mwB(a), "Spell, until it ends or you rest"));
     const amB=ammoBonus(a), amN=amB&&amB.on?amB.on.n:0; if(amN) hp.push(part(amB.on.it.n, amN, "Magic ammunition fired from this weapon"));/* v102 */
-    if(CF.atkW&&!/^Cantrip/.test(a.sub||"")&&a.n!=="Unarmed Strike"&&atkKind(a)==="melee") hp.push(part("Sacred Weapon", CF.atkW, "Charisma modifier, while it lasts"));/* v22 RU56 */    if(exhN) hp.push(exP());
+    if(CF.atkW&&heldMelee(a)) hp.push(part("Sacred Weapon", CF.atkW, "Charisma modifier, while it lasts"));/* v22 RU56 */    if(exhN) hp.push(exP());
     const cuA=cuK("a:"+a.n); if(cuA) lateGet("CU0")["a:"+a.n+"|ho"]=hp.reduce((t,p) =>{return t+p.v},0); if(cuA&&cuNum(cuA.hb)) hp.push(part("Customize: bonus", cuNum(cuA.hb), cuA.note||"Set with Customize"));/* v26 RU38 no. 2 */
     let hit=hp.reduce((t,p) =>{return t+p.v},0);
     if(cuA&&cuNum(cuA.ho)!=null){ hp.push({l:"Set by you", v:sg(cuNum(cuA.ho)), note:"Calculated value: "+sg(lateGet("CU0")["a:"+a.n+"|ho"])+". Your number replaces it.", raw:true}); hit=cuNum(cuA.ho); }
@@ -47,13 +52,13 @@ function deriveFn1Step1(a, pb, CF, exhN, exP){
 function deriveFn1Step2(CF, a, m, amN, cuA, i, hit){
     const rgB=(CF.dmgStr&&a.ab==="STR"&&!/^Cantrip/.test(a.sub||""))?CF.dmgStr:0;/* v22 RU56 Rage */ const dm=(a.nomod?0:m)+num(a.dmgBonus,0)+mwB(a)+amN+rgB+(cuA?cuNum(cuA.db)||0:0); let dmg=(a.die||"1")+(dm===0?"":(dm>0?"+"+dm:"\u2212"+Math.abs(dm)));
     const dmC=dm-(cuA?cuNum(cuA.db)||0:0), cDo=cuA&&cuA["do"]?String(cuA["do"]):""; if(cuA) lateGet("CU0")["a:"+a.n+"|do"]=(a.die||"1")+(dmC===0?"":(dmC>0?"+"+dmC:"\u2212"+Math.abs(dmC))); if(cDo) dmg=cDo;/* v34 RU85 */
-    D.atk[i]={hit:hit, dmg:dmg, rg:rgB};
+    D.atk[i]=atkNums(a,{hit:hit, dmg:dmg, rg:rgB});
   return /** @type {any} */ ({dmg, cDo});
 }
 function deriveFn1Step3(amB, hp, i, a, hit, m, amN, cuA, cDo, dmg){
     if(amB&&!amB.on) hp.push({l:"Magic ammunition", v:"None selected", note:"You carry "+amB.L.map((x) =>{ return x.it.n; }).join(" and ")+". Open this attack to pick one.", raw:true});/* v102 */
     B["ah-"+i]={t:a.n+": attack roll", parts:hp, total:sg(hit), f:""};
-    B["ad-"+i]={t:a.n+": damage", parts:[{l:"Damage die", v:a.die||"\u2014", note:a.dieSrc||"", raw:true}, part(ABN[a.ab]+" modifier", a.nomod?0:m, a.nomod?"Not added to this damage":"Added to damage")].concat(num(a.dmgBonus,0)?[part(a.miscSrc||"Magic bonus", num(a.dmgBonus))]:[]).concat(mwB(a)?[part("Magic Weapon", mwB(a), "Spell")]:[]).concat(amN?[part(amB.on.it.n, amN, "Magic ammunition fired from this weapon")]:[]).concat(cuA&&cuNum(cuA.db)?[part("Customize: damage bonus", cuNum(cuA.db), cuA.note||"Set with Customize")]:[]).concat(cDo?[{l:"Set by you", v:cDo, note:"Calculated value: "+lateGet("CU0")["a:"+a.n+"|do"]+". Your text replaces it.", raw:true}]:[]), total:dmg, f:a.type?("Damage type: "+esc(a.type)+"."):""};
+    B["ad-"+i]={t:a.n+": damage", parts:[{l:"Damage die", v:a.die||"\u2014", note:a.dieSrc||"", raw:true}, part(ABN[a.ab]+" modifier", a.nomod?0:m, a.nomod?"Not added to this damage":"Added to damage")].concat(num(a.dmgBonus,0)?[part(a.miscSrc||"Magic bonus", num(a.dmgBonus))]:[]).concat(mwB(a)?[part("Magic Weapon", mwB(a), "Spell")]:[]).concat(amN?[part(amB.on.it.n, amN, "Magic ammunition fired from this weapon")]:[]).concat(cuA&&cuNum(cuA.db)?[part("Customize: damage bonus", cuNum(cuA.db), cuA.note||"Set with Customize")]:[]).concat(cDo?[{l:"Set by you", v:cDo, note:"Calculated value: "+lateGet("CU0")["a:"+a.n+"|do"]+". Your text replaces it.", raw:true}]:[]).concat(atkMoreParts(D.atk[i])), total:D.atk[i].x?dmgRoll(D.atk[i]):dmg, f:a.type?("Damage type: "+esc(a.type)+"."):""};
 }
 function deriveBase(){
   D = {}; B = {}; lateSet("CU0",{});/* v34 RU85 */
@@ -199,8 +204,10 @@ function deriveCombatFx(CY){
 function deriveRageDamage(){
   (C.attacks||[]).forEach((a,i) =>{ if(D.atk[i]&&D.atk[i].rg&&B["ad-"+i]){ B["ad-"+i].parts.push(part("Rage damage", D.atk[i].rg, "Rage is active, attack with Strength")); B["ad-"+i].total=D.atk[i].dmg; } });
 }
+/* the label of a counter: an item shows the name the player gave it */
+function resNm(r){ return r.item?itNm(r.n):r.n; }
 function deriveResources(lvl, hd, cm){
-  D.res=(C.res||[]).map((r) =>{ let mx = resMax0(r,lvl), mx0=mx; if(r.dmax&&S.chMax&&S.chMax[r.k]!=null) mx=clamp(Math.round(num(S.chMax[r.k],mx)),0,mx);/* v21 RU44 */ return {k:r.k, n:r.n, tag:r.auto==="level" ? ("d"+hd+sg(cm)+" each") : r.die ? ("d"+num(r.die,hd)+sg(cm)+" each") /* N4 */ : (r.tag||""), max:mx, reset:r.reset||"none", pool:!!r.pool, f:r.f||"", die:r.auto==="level"?hd:(r.die?num(r.die,hd):null), own:r.own||"", item:!!r.item, rg:r.rg||"", when:r.when||"", dmax:r.dmax||"", max0:mx0, sr:r.sr||0, srN:~~r.srN, cv:r.cv||""}; }); slotExtras();
+  D.res=(C.res||[]).map((r) =>{ let mx = resMax0(r,lvl), mx0=mx; if(r.dmax&&S.chMax&&S.chMax[r.k]!=null) mx=clamp(Math.round(num(S.chMax[r.k],mx)),0,mx);/* v21 RU44 */ return {k:r.k, n:resNm(r), tag:r.auto==="level" ? ("d"+hd+sg(cm)+" each") : r.die ? ("d"+num(r.die,hd)+sg(cm)+" each") /* N4 */ : (r.tag||""), max:mx, reset:r.reset||"none", pool:!!r.pool, f:r.f||"", die:r.auto==="level"?hd:(r.die?num(r.die,hd):null), own:r.own||"", item:!!r.item, rg:r.rg||"", when:r.when||"", dmax:r.dmax||"", max0:mx0, sr:r.sr||0, srN:~~r.srN, cv:r.cv||""}; }); slotExtras();
   if(S.hp==null || S.hp>D.hpmax) S.hp=Math.min(S.hp==null?D.hpmax:S.hp, D.hpmax);
 }
 function deriveSpellAdjust(){

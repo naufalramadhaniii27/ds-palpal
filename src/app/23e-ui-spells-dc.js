@@ -1,11 +1,11 @@
-import {bindLive,cuK,cuNm,cuNum,lateGet} from "./00a-reg-late-ports.js";/* Responsibility: spell attack and save DC, spell list and its render. Split out of the former single file in SOLID stage 3 (S); runs in the same order as before.
+import {bindLive,cuK,cuNm,cuNum,itNm,lateGet} from "./00a-reg-late-ports.js";/* Responsibility: spell attack and save DC, spell list and its render. Split out of the former single file in SOLID stage 3 (S); runs in the same order as before.
    Touches page globals only through env: __artIc. Shared names with other modules come from the imports below, late names through __R. */
 import {C} from "./04-logic-storage.js";
 import {esc,num,sg} from "./05-logic-helpers.js";
 import {durH,qFold} from "./13d-ui-detail-summary.js";
 import {B,D,part} from "./06-logic-derivation.js";
 import {esArt} from "./08c-ui-render-inventory-features-notes.js";
-import {spEffH,spGrpLv,spRangeH,spRowLv} from "./22-ui-spell-data-and-slots.js";
+import {spEffH,spFx,spGrpLv,spRangeH,spRowLv,wpnRows} from "./22-ui-spell-data-and-slots.js";
 
 import {env} from "./00-env.js";
 import {ico,spSlotsH} from "./23-ui-uses-items-coins-rest-spell-dc.js";import {spUpMax} from "./25-ui-settings-appearance.js";import {spUpOk} from "./25-ui-settings-appearance.js";import {spUpOn} from "./25-ui-settings-appearance.js";
@@ -51,9 +51,13 @@ const {L, sc, MB}=renderSpellsStep2();
   h+='<h3 class="sp-lv"><span>'+ordL(l)+'</span>'+spSlotsH(l,rows)+'</h3><div class="sp-tbl"><div class="sp-r sp-th"><span></span><span>Name</span><span>Time</span><span>Range</span><span>Hit / DC</span><span>Effect</span></div>'+rows.map((p) => renderSpellsFn2(l, p)).join("")+'</div>'});/* v21 m4 */
  renderSpellsStep4(el, h);}
 function renderSpellsFn1(l, UP, UPX, q, L, p){const x=p[0];return (spGrpLv(x)===l||(UP&&spUpOk(x)&&l>spGrpLv(x)&&l<=UPX))&&(spF==="all"||spF===String(l)||(spF==="conc"&&x.conc)||(spF==="rit"&&x.rit))&&(!q||(x.n+" "+x.ct+" "+x.sum+" "+x.src).toLowerCase().indexOf(q)>=0)&&!(x.use==="Prepared"&&L.some((y) =>{return y!==x&&y.n===x.n&&y.use==="Always prepared"}))/* v22 T1: sheets saved before v22 */}
-function renderSpellsFn2(l, p){const x=p[0],xs=scOf(x),hd=x.sv==="ATK"?sg(xs.atk):x.sv?x.sv+" "+xs.dc:"\u2014";
+/* where a spell comes from. An item shows the name the player gave it */
+function srcLabel(x){ return x.itc?itNm(x.src||""):String(x.src||""); }
+/* the Hit / DC cell. A cantrip cast through a weapon uses the attack of its best weapon */
+function hitCell(x){const w=wpnRows(x)[0],xs=scOf(x);return w?sg(w.d.hit):(spFx(x)||{}).wpn?"\u2014":x.sv==="ATK"?sg(xs.atk):x.sv?x.sv+" "+xs.dc:"\u2014"}
+function renderSpellsFn2(l, p){const x=p[0],hd=hitCell(x);
    const badge=/At will|Cantrip/i.test(x.use)||!x.l?'<span class="sp-b" data-qcast="'+p[1]+'" title="Cast '+esc(x.n)+'" aria-hidden="true">AT<br>WILL</span>':/1\/Long/.test(x.use)?'<span class="sp-b use" data-qcast="'+p[1]+'" title="Use '+esc(x.n)+'" aria-hidden="true">USE</span>':'<span class="sp-b cast" data-qcast="'+p[1]+'" title="Cast '+esc(x.n)+'" aria-hidden="true">CAST</span>';
-   return '<button type="button" class="sp-r" data-info="sp:'+p[1]+'"'+(x.sch?' data-sch="'+esc(x.sch)+'"':'')+'>'+badge+'<span class="sp-n"><b>'+(env.__artIc?env.__artIc("spell",x.n):"")+esc(cuNm("s:"+x.n,x.n))+(x.rit?' <i class="sp-c rit" title="Ritual">R</i>':'')+'</b><small>'+(x.sch?'<span class="sp-sc">'+esc(x.sch)+' \u2022 </span>':'')+'<span class="sp-u">'+esc(x.use)+' \u2022 </span><span class="sp-s">'+esc(x.src||"")+'</span>'+(l>spGrpLv(x)?'<span class="sp-w"> \u2022 with a '+ordL(l).replace(" Level","")+' slot</span>':'')+'</small></span><span class="sp-t" data-l="Time">'+esc(ctShort(x.ct))+'</span><span class="sp-d" data-l="Duration">'+durH(String(x.dur||"").replace(/^Up to /i,"").replace(/^Instantaneous$/,"Instant").replace(/ (minute|hour|round)s?$/,(m,u) =>" "+{minute:"min",hour:"hr",round:"rnd"}[u]),x.conc)+'</span><span class="sp-g" data-l="Range">'+spRangeH(x.r,x)+'</span><span class="sp-hd'+(hd==="\u2014"?" sp-no":"")+'" data-l="'+(x.sv==="ATK"?"To hit":"Save")+'">'/* v36 p13 */+esc(hd)+'</span><span class="sp-e" data-l="Effect">'+spEffH(x,l>spGrpLv(x)?l:spRowLv(x))+'</span></button><button type="button" class="spk" data-qcast="'+p[1]+'">'+(/1\/Long/.test(x.use)?"Use ":"Cast ")+esc(x.n)+'</button>'}
+   return '<button type="button" class="sp-r" data-info="sp:'+p[1]+'"'+(x.sch?' data-sch="'+esc(x.sch)+'"':'')+'>'+badge+'<span class="sp-n"><b>'+(env.__artIc?env.__artIc("spell",x.n):"")+esc(cuNm("s:"+x.n,x.n))+(x.rit?' <i class="sp-c rit" title="Ritual">R</i>':'')+'</b><small>'+(x.sch?'<span class="sp-sc">'+esc(x.sch)+' \u2022 </span>':'')+'<span class="sp-u">'+esc(x.use)+' \u2022 </span><span class="sp-s">'+esc(srcLabel(x))+'</span>'+(l>spGrpLv(x)?'<span class="sp-w"> \u2022 with a '+ordL(l).replace(" Level","")+' slot</span>':'')+'</small></span><span class="sp-t" data-l="Time">'+esc(ctShort(x.ct))+'</span><span class="sp-d" data-l="Duration">'+durH(String(x.dur||"").replace(/^Up to /i,"").replace(/^Instantaneous$/,"Instant").replace(/ (minute|hour|round)s?$/,(m,u) =>" "+{minute:"min",hour:"hr",round:"rnd"}[u]),x.conc)+'</span><span class="sp-g" data-l="Range">'+spRangeH(x.r,x)+'</span><span class="sp-hd'+(hd==="\u2014"?" sp-no":"")+'" data-l="'+(x.sv==="ATK"||(spFx(x)||{}).wpn?"To hit":"Save")+'">'/* v36 p13 */+esc(hd)+'</span><span class="sp-e" data-l="Effect">'+spEffH(x,l>spGrpLv(x)?l:spRowLv(x))+'</span></button><button type="button" class="spk" data-qcast="'+p[1]+'">'+(/1\/Long/.test(x.use)?"Use ":"Cast ")+esc(x.n)+'</button>'}
 function renderSpellsStep1(){
 const el=document.getElementById("spBody");
   return /** @type {any} */ ({el});
