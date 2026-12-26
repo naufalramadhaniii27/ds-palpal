@@ -3,6 +3,8 @@ import {PX_INK,PX_GRAY,PX_ACC,PX_TINT,PX_NB,PX_SIZE} from "./01-data-style.js";
 import {pxRuns} from "./02-logic-markup.js";
 /* the source tag sits after the name; when both do not fit the column, the tag moves to its own line under the name */
 function pxTitle(T, name, tag, CW){ const segs = [[0,name,"Bold",10.5,PX_INK]], up = tag ? String(tag).toUpperCase() : "";
+  /* a name wider than the column wraps by words, with the tag under it */
+  if(CW>0&&T.width(name,"Bold",10.5)>CW) return T.wrap([[name,"Bold",10.5,PX_INK]], CW, 13.5).concat(up?T.wrap([[up,"SemiBold",6.4,PX_ACC]], CW, 8.6):[]);
   if(!up) return [[13.5,segs]];
   const x = T.width(name+"   ","Bold",10.5);
   if(!(CW>0)||x+T.width(up,"SemiBold",6.4)<=CW){ segs.push([x, up, "SemiBold", 6.4, PX_ACC]); return [[13.5,segs]]; }

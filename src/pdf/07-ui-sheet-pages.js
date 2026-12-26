@@ -37,12 +37,13 @@ pxAddPainter("page2", (ctx) =>{ const F = ctx.F, M = ctx.M;
 /* one spell row: name, a small gray tag after it when it fits, the prepared dot */
 /* one spell name in a width, a small gray tag after it when it fits */
 function pxSpellName(ctx, p, x, y, maxW, sp, s0){ const F = ctx.F, T = F.T;
-  const tagW = sp.tag ? T.width("  "+sp.tag,"Regular",6.6) : 0; let s = s0||8.6;
+  const tg = sp.mark||sp.tag;/* the spell list has no room for an item name: "Item" */
+  const tagW = tg ? T.width("  "+tg,"Regular",6.6) : 0; let s = s0||8.6;
   while(T.width(sp.name,"Medium",s)+tagW>maxW&&s>6.4) s -= 0.2;
   /* a name that still does not fit is cut with an ellipsis; the full name is in Spell Descriptions */
   let nm = sp.name; if(T.width(nm,"Medium",s)>maxW){ while(nm.length>3&&T.width(nm+"\u2026","Medium",s)>maxW) nm = nm.slice(0,-1); nm = nm.replace(/\s+$/,"")+"\u2026"; }
   F.cv.text(p, x, y, nm, "Medium", s, PX_INK);
-  if(sp.tag&&nm===sp.name&&T.width(sp.name,"Medium",s)+tagW<=maxW) F.cv.text(p, x+T.width(sp.name+"  ","Medium",s), y, sp.tag, "Regular", 6.6, PX_GRAY); }
+  if(tg&&nm===sp.name&&T.width(sp.name,"Medium",s)+tagW<=maxW) F.cv.text(p, x+T.width(sp.name+"  ","Medium",s), y, tg, "Regular", 6.6, PX_GRAY); }
 /* one row: the spell name and its prepared box (a form checkbox the player can tick) */
 function pxSpellRow(ctx, fld, cb, sp){ const r = ctx.F.rect(fld);
   pxSpellName(ctx, r.p, r.x0+2, r.y0+2.4, r.x1-r.x0-4, sp);

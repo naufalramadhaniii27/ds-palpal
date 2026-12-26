@@ -173,6 +173,14 @@ def compare(lab, ed, d, bad, cnt):
     return P
 
 
+# magic armor: the PDF tells the item's rules and the spell picked for it, not only the AC line
+ITEM = """()=>{const n="Enspelled Armor (level 2 or 3 spell) (Half Plate Armor)",b=window.__bldTestB();
+ Object.assign(b,{rs:"2024",cls:"Cleric",sub:"Life Domain",level:7,mc:[],species:"Human",bg:"Acolyte",inv:[{n:n,q:1,eq:true,pk:["Mass Healing Word"]}]});window.__bldTestSet(b);
+ const m=window.__pdfModelFor(window.__bldSheetFor(window.__bldTestB())),g=(m.appendix||[]).filter((x)=>x[0]==="Magic Items")[0],i=g&&g[1][0]||{summary:"",text:[]};
+ const sp=[].concat(...m.spellcasting.levels.map((l)=>l.spells)).filter((x)=>x.name==="Mass Healing Word"&&x.mark)[0];
+ return [["summary names the spell",/AC 15.*Holds Mass Healing Word\\./.test(i.summary)],["rules text",/6 charges/.test(i.text.join(" "))],["spell list says Item",!!sp&&sp.mark==="Item"]]}"""
+
+
 async def main():
     srv, base = serve(); bad = []; cnt = [0]; errs = []; info = {}
     async with async_playwright() as pw:
@@ -187,6 +195,9 @@ async def main():
             d = await pg.evaluate(CASE, list(c))
             if d.get("err"): bad.append("%s %s" % (c[0], d["err"])); continue
             n0 = cnt[0]; compare(c[0], c[1], d, bad, cnt); info[c[0]] = {"checks": cnt[0] - n0, "attacks": d["sh"]["atk"], "xd": d["sh"]["xd"], "sc": d["sh"]["sc"]}
+        for name, ok in await pg.evaluate(ITEM):
+            cnt[0] += 1
+            if not ok: bad.append("enspelled armor: " + name)
         await b.close()
     srv.shutdown()
     json.dump(info, open(os.path.join(OUT, "result.json"), "w"), indent=1)
