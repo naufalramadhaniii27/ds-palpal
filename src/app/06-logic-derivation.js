@@ -2,7 +2,7 @@ import {ammoBonus,atkKind,bindLive,carryOf,cfx,cuApply,cuK,cuNum,cuSpeed,itNm,la
 import {ABK,ABN} from "./02-data-default-character.js";
 import {x14} from "./03-data-glossary.js";
 import {C,S} from "./04-logic-storage.js";
-import {clamp,dmgRoll,esc,mod,num,rich,senseList,sg} from "./05-logic-helpers.js";
+import {clamp,dmgRoll,eqOn,esc,mod,num,rich,senseList,sg} from "./05-logic-helpers.js";
 
 bindLive("D",{get:function(){return D;},set:function(v){D=v;}});
 /* ================= DERIVATION WITH SOURCES ================= */
@@ -28,7 +28,7 @@ function deriveFn1(pb, CF, exhN, exP, a,i){
     const _deriveFn1Step2=deriveFn1Step2(CF, a, m, amN, cuA, i, hit);
     const {cDo}=_deriveFn1Step2;
     let {dmg}=_deriveFn1Step2;
-    deriveFn1Step3(amB, hp, i, a, hit, m, amN, cuA, cDo, dmg);
+    deriveFn1Step3(amB, hp, i, a, hit, m, amN, cuA, cDo, dmg); twoParts(i,a,_deriveFn1Step2.w);
   }
 /* Magic Weapon (S.mw = {w: attack name, l: slot level}): +1, +2 at level 4, +3 at level 6, to attack and damage with that weapon */
 export function mwB(a){ const w=S.mw; if(!w||!a||![a.n,a.of].some((n) =>{ return String(n||"").replace(/ \(thrown\)$/,"")===w.w; })) return 0; const l=num(w.l,2); return l>=6?3:l>=4?2:1; }
@@ -37,6 +37,20 @@ function heldMelee(a){ return (a.sp||!/^Cantrip/.test(a.sub||""))&&a.n!=="Unarme
 /* x: the extra dice of every hit (xdice with on). Other xdice need a target or a use, the note of the row tells which */
 function atkNums(a,o){ const x=(a.xdice||[]).filter((q) =>{ return q.on; }); if(x.length) o.x=x; return o; }
 function atkMoreParts(d){ return (d.x||[]).map((q) =>{ return {l:"Extra damage", v:q.d+" "+q.t, note:q.s+", on every hit", raw:true}; }); }
+/* Versatile with two hands (D.two[i], next to D.atk[i]): the whole roll "1d8+4", the words around it, and the properties of the row with them */
+export function twoRoll(i){ const t=D.two&&D.two[i]; return t?dmgRoll({dmg:t,x:D.atk[i].x}):""; }
+export function twoTxt(i){ const t=twoRoll(i); return t?"Two hands "+t:""; }
+export function rowProps(a,i){ const w=twoTxt(i); return String(a.sub||"").split(/\s*[,\u2022]\s*/).filter(Boolean).map((t) =>{ return w&&/^Versatile/.test(t)?w:t; }); }
+/* a Shield takes the second hand (an Animated Shield hovers) */
+function shieldOn(){ return (C.inv||[]).some((i) =>{ return eqOn(i)&&/\bShield\b/i.test(i.n)&&!/^Animated/.test(i.n)&&/^(Shield|Armor)/.test(i.type||i.n); }); }
+function dieMid(t){ const m=/(\d*)d(\d+)/.exec(t||""); return m?(+(m[1]||1))*(+m[2]+1)/2:0; }
+function dmgLine(die,n){ return (die||"1")+(n===0?"":(n>0?"+"+n:"\u2212"+Math.abs(n))); }
+/* Versatile: the die of two hands and what changes. Dueling needs one hand. null: a thrown row, a Shield in the other hand, or the same damage */
+function twoHands(a){ const v=/Versatile \((\d*d\d+)\)/.exec(a.sub||""); if(!v||/\(thrown\)$/.test(a.n)||shieldOn()) return null;
+  const du=/Dueling[^;]*: \+(\d+) damage/.exec(a.miscSrc||""), up=dieMid(v[1])>dieMid(a.die); return up||du?{die:up?v[1]:a.die, up:up, du:du?+du[1]:0}:null; }
+/* the damage popup of two hands: the parts of one hand with the other die, without Dueling */
+function twoParts(i,a,w){ const o=B["ad-"+i]; if(!w) return;
+  B["ad-"+i+"v"]={t:a.n+": damage with two hands", parts:/** @type {any[]} */ ([{l:"Damage die", v:w.die, note:w.up?"Versatile: the die for two hands":a.dieSrc||"", raw:true}]).concat(o.parts.slice(1)).concat(w.du?[part("Dueling", -w.du, "Needs the weapon in one hand")]:[]), total:twoRoll(i), f:o.f}; }
 function deriveFn1Step1(a, pb, CF, exhN, exP){
     const m=D.mod[a.ab]||0, hp=[part(ABN[a.ab]+" modifier", m, ABN[a.ab]+" score "+D.score[a.ab])];
     if(a.prof) hp.push(part("Proficiency Bonus", pb, "Proficient with this weapon"));
@@ -50,10 +64,10 @@ function deriveFn1Step1(a, pb, CF, exhN, exP){
   return /** @type {any} */ ({m, hp, amB, amN, cuA, hit});
 }
 function deriveFn1Step2(CF, a, m, amN, cuA, i, hit){
-    const rgB=(CF.dmgStr&&a.ab==="STR"&&!/^Cantrip/.test(a.sub||""))?CF.dmgStr:0;/* v22 RU56 Rage */ const dm=(a.nomod?0:m)+num(a.dmgBonus,0)+mwB(a)+amN+rgB+(cuA?cuNum(cuA.db)||0:0); let dmg=(a.die||"1")+(dm===0?"":(dm>0?"+"+dm:"\u2212"+Math.abs(dm)));
-    const dmC=dm-(cuA?cuNum(cuA.db)||0:0), cDo=cuA&&cuA["do"]?String(cuA["do"]):""; if(cuA) lateGet("CU0")["a:"+a.n+"|do"]=(a.die||"1")+(dmC===0?"":(dmC>0?"+"+dmC:"\u2212"+Math.abs(dmC))); if(cDo) dmg=cDo;/* v34 RU85 */
-    D.atk[i]=atkNums(a,{hit:hit, dmg:dmg, rg:rgB});
-  return /** @type {any} */ ({dmg, cDo});
+    const rgB=(CF.dmgStr&&a.ab==="STR"&&!/^Cantrip/.test(a.sub||""))?CF.dmgStr:0;/* v22 RU56 Rage */ const dm=(a.nomod?0:m)+num(a.dmgBonus,0)+mwB(a)+amN+rgB+(cuA?cuNum(cuA.db)||0:0); let dmg=dmgLine(a.die,dm);
+    const dmC=dm-(cuA?cuNum(cuA.db)||0:0), cDo=cuA&&cuA["do"]?String(cuA["do"]):""; if(cuA) lateGet("CU0")["a:"+a.n+"|do"]=dmgLine(a.die,dmC); if(cDo) dmg=cDo;/* v34 RU85 */
+    const w=cDo?null:twoHands(a); D.atk[i]=atkNums(a,{hit:hit, dmg:dmg, rg:rgB}); if(w) D.two[i]=dmgLine(w.die,dm-w.du);
+  return /** @type {any} */ ({dmg, cDo, w});
 }
 function deriveFn1Step3(amB, hp, i, a, hit, m, amN, cuA, cDo, dmg){
     if(amB&&!amB.on) hp.push({l:"Magic ammunition", v:"None selected", note:"You carry "+amB.L.map((x) =>{ return x.it.n; }).join(" and ")+". Open this attack to pick one.", raw:true});/* v102 */
@@ -198,11 +212,11 @@ function deriveCombatFx(CY){
   const CF=cfx(); D.cf=CF;/* v22 RU53, RU56 */
   if(B.init&&(CF.init||[]).length){ const ia=CF.init.filter((x) =>{ return x.t==="ADV"; }).map((x) =>{ return x.s; }); if(ia.length) B.init.f+=" Advantage: "+ia.join(", ")+"."; }/* v56 */
   if(CF.speed0.length){ D.speed=0; B.speed.parts.push({l:CF.speed0.join(", "), v:"Speed 0", note:"Condition", raw:true}); B.speed.total="0 ft"; }
-  D.atk=[];
+  D.atk=[]; D.two={};
   return /** @type {any} */ ({CF});
 }
 function deriveRageDamage(){
-  (C.attacks||[]).forEach((a,i) =>{ if(D.atk[i]&&D.atk[i].rg&&B["ad-"+i]){ B["ad-"+i].parts.push(part("Rage damage", D.atk[i].rg, "Rage is active, attack with Strength")); B["ad-"+i].total=D.atk[i].dmg; } });
+  (C.attacks||[]).forEach((a,i) =>{ if(D.atk[i]&&D.atk[i].rg&&B["ad-"+i]){ [B["ad-"+i],B["ad-"+i+"v"]].filter(Boolean).forEach((q) =>{ q.parts.push(part("Rage damage", D.atk[i].rg, "Rage is active, attack with Strength")); }); B["ad-"+i].total=D.atk[i].dmg; } });
 }
 /* the label of a counter: an item shows the name the player gave it */
 function resNm(r){ return r.item?itNm(r.n):r.n; }

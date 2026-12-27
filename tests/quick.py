@@ -45,6 +45,7 @@ AREAS = {
         ("situational_cls_numbers", [PY, "tests/situational_cls_numbers.py"]),
         ("weapon_items", [PY, "tests/weapon_items.py"]),
         ("weapon_cantrips", [PY, "tests/weapon_cantrips.py"]),
+        ("versatile", [PY, "tests/versatile.py"]),
         ("armor_items", [PY, "tests/armor_items.py"]),
         ("golden_builds", [PY, "tests/golden_builds.py"]),
         ("invariants_quick", [PY, "tests/invariants.py", "--quick"]),

@@ -1,7 +1,7 @@
 import {bindLive,pipSync} from "./00a-reg-late-ports.js";import {GLOSS,gl14,x14,x14n} from "./03-data-glossary.js";
 import {C,FROZEN,S,recover,save} from "./04-logic-storage.js";
 import {$,$$,ask,atkOn,dmgMore,dmgRoll,dmgShow,esc,num,rich,sg,toast} from "./05-logic-helpers.js";
-import {D,derive,fill} from "./06-logic-derivation.js";
+import {D,derive,fill,rowProps} from "./06-logic-derivation.js";
 import {actOne,actSplit,featAll,renderActions,spellsBy,syncLU} from "./08b-ui-render-summaries-actions.js";import {renderAbilities,renderIdentity,renderSkillsPage,renderTiles,used} from "./08-ui-render-sheet-and-actions.js";import {renderFeat,renderInv} from "./08c-ui-render-inventory-features-notes.js";
 import {syncHP} from "./09-ui-hit-points-playbar-death-saves.js";
 import {renderConds} from "./10-ui-conditions.js";
@@ -64,7 +64,7 @@ function cmbName(i){ const c=Array.isArray(S.combos)?S.combos[i]:null; return (c
 /* how the attack is made: one attack for a cantrip cast through the weapon, else every attack of the Attack action */
 function cmbHow(a){ const nA=cmbApa(); return a.act?'':'<p>'+(a.sp?'Cast '+esc(a.sp)+': make one attack':nA>1?'Make '+nA+' attacks':'Make one attack')+' with your weapon. Roll to hit, then damage.</p>'; }
 function cmbBody(it){ if(it.o) return actOne(it.o,"");
-  if(it.k.indexOf("atk:")===0){ const a=(C.attacks||[])[it.i], d=D.atk[it.i]; if(!a||!d) return ""; const ch=String(a.sub||"").split(/\s*[,•]\s*/).filter(Boolean); if(a.type) ch.unshift(a.type); if(a.range) ch.push(a.range); if(a.m) ch.push("Mastery: "+a.m);
+  if(it.k.indexOf("atk:")===0){ const a=(C.attacks||[])[it.i], d=D.atk[it.i]; if(!a||!d) return ""; const ch=rowProps(a,it.i); if(a.type) ch.unshift(a.type); if(a.range) ch.push(a.range); if(a.m) ch.push("Mastery: "+a.m);
     return '<div class="cmbf-t">'+(!a.act?'Attack \u00b7 ':'')+'<button type="button" class="tx" data-info="w:'+it.i+'">'+esc(a.n)+'</button></div>'+cmbHow(a)+'<div class="cmbf-st"><span><small>To hit</small><b>'+sg(d.hit)+'</b></span><span><small>Damage</small><b>'+esc(dmgShow(d.dmg))+(d.x?' '+esc(dmgMore(d)):'')+'</b></span></div><div class="cmbf-ch">'+ch.map((c) =>{ return '<span>'+esc(c)+'</span>'; }).join("")+'</div>'+cmbPills(a); }
   if(it.k.indexOf("sp:")===0){ const x=(C.spells||[])[it.i]; if(!x) return ""; const ch2=[x.l?"Level "+x.l:"Cantrip",x.r,x.dur,x.sv?"Save: "+x.sv:"",x.conc?"Concentration":""].filter(Boolean);
     return '<div class="cmbf-t"><button type="button" class="tx" data-info="sp:'+it.i+'">'+esc(x.n)+'</button></div><div class="cmbf-ch">'+ch2.map((c) =>{ return '<span>'+esc(c)+'</span>'; }).join("")+'</div>'+(x.sum?'<p>'+rich(x.sum)+'</p>':'')+cmbSlotLk(x,it.i); }
