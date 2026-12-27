@@ -33,7 +33,8 @@ def build(**k):
 def gear(*n): return [{"n": x, "q": 1, "eq": True} for x in n]
 
 
-ROWS = "b=>{const C=window.__bldSheetFor(b),D=window.__deriveFor(C); return C.attacks.map((a,i)=>[a.n,D.atk[i].dmg,D.atk[i].v2||'']).slice(1)}"
+ROWS = r"""b=>{const m=window.__pdfModelFor(window.__bldSheetFor(b)); return m.weapons.filter(w=>w[0]!=='Unarmed Strike').map(w=>{
+ const t=m.attackNotes.filter(x=>x.indexOf('**'+w[0]+'.**')===0)[0]||''; return [w[0],w[2].split(' ')[0],(/Two hands ([^\s.]+)/.exec(t)||[0,''])[1]]})}"""
 # name, build, rows [name, damage with one hand, damage with two hands]
 CASES = [
     ("Longsword", build(inv=gear("Longsword")), [["Longsword", "1d8+3", "1d10+3"]]),
@@ -45,7 +46,7 @@ CASES = [
     ("Monk 1: Martial Arts d6, two hands d8", build(cls="Monk", inv=gear("Spear", "Dagger")), [["Spear", "1d6+3", "1d8+3"], ["Dagger", "1d6+3", ""]]),
     ("Monk 5: Martial Arts d8 is as good as two hands", build(cls="Monk", level=5, sub="Warrior of the Open Hand", inv=gear("Spear")), [["Spear", "1d8+3", ""]]),
     ("a cantrip through the weapon", build(cls="Wizard", level=5, sub="Evoker", ab={"INT": 16}, sp=["True Strike"], inv=gear("Quarterstaff")),
-     [["Quarterstaff", "1d6+3", "1d8+3"], ["True Strike (Quarterstaff)", "1d6+3", "1d8+3"]]),
+     [["Quarterstaff", "1d6+3", "1d8+3"], ["True Strike (Quarterstaff)", "1d6+3+1d6", "1d8+3+1d6"]]),
     ("a Two-Handed weapon has one number", build(inv=gear("Greatsword")), [["Greatsword", "2d6+3", ""]]),
 ]
 APPLY = """async(o)=>{await window.__bldNeed(); window.__bldOpen&&window.__bldOpen(); await new Promise(r=>setTimeout(r,700)); const b=window.__bldTestB(); Object.assign(b,o); delete b.unset; window.__bldTestSet(b);
@@ -84,7 +85,11 @@ def main():
                 for n, b, want in CASES: ok(n, pg.evaluate(ROWS, b), want)
                 ok("background equipment, option B", pg.evaluate(BGEQ, build()), "Option B: 50 GP.")
                 ok("background equipment, option A", pg.evaluate(BGEQ, build(eqB="A"))[:10], "Option A: ")
-            sheet(pg, w); ok("%d: no page errors" % w, errs, []); pg.close()
+            sheet(pg, w)
+            if w > 600:
+                pg.evaluate(APPLY, build(cls="Barbarian", inv=gear("Battleaxe"))); pg.wait_for_timeout(2500); pg.evaluate("()=>{const s=window.__sheetState(); s.S.mode={rage:1}; window.__sheetRerender()}"); pg.wait_for_timeout(700)
+                ok("Rage: the parts and the total of two hands", pg.evaluate("()=>{const i=window.__sheetState().C.attacks.findIndex(a=>a.n==='Battleaxe'), b=window.__miBd('ad-'+i+'v'); return [b.parts.map(p=>p.l+' '+p.v),b.total]}"), [["Damage die 1d10", "Strength modifier 3", "Rage damage 2"], "1d10+5"])
+            ok("%d: no page errors" % w, errs, []); pg.close()
         br.close()
     print("%s" % ("all passed" if not bad else "%d failed" % bad)); sys.exit(1 if bad else 0)
 

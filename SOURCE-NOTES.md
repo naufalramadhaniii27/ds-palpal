@@ -291,9 +291,9 @@ File di manifest yang belum tercatat di tabel utama. Urutan ikut manifest. Catat
 
 ## Versatile dua tangan (app/06)
 
-- `D.atk[i].v2` berisi damage dua tangan ("1d8+4"), dihitung dari teks `Versatile (1d8)` di `sub` baris serangan. Karakter lama ikut tanpa Apply.
+- `D.two[i]` (sejajar dengan `D.atk[i]`) berisi damage dua tangan ("1d8+4"), dihitung dari teks `Versatile (1d8)` di `sub` baris serangan. Karakter lama ikut tanpa Apply.
 - Kosong bila Shield terpasang (Animated Shield tidak dihitung), baris lempar, damage yang diganti pemain, atau dadunya tidak lebih besar (Martial Arts d8). Bonus Dueling lepas karena butuh satu tangan.
-- `rowProps()`, `twoRoll()`, dan `twoTxt()` di `app/05` dipakai chip baris Actions, kartu senjata, Combat View, combo, cetak, dan PDF. Rincian damage-nya di `B["ad-<i>v"]`.
+- `rowProps()`, `twoRoll()`, dan `twoTxt()` di `app/06` dipakai chip baris Actions, kartu senjata, Combat View, combo, cetak, dan PDF. Rincian damage-nya di `B["ad-<i>v"]`.
 - Tes: `python3 tests/versatile.py`.
 
 ## Mesin efek: handler dan registry (SOLID tahap 1)

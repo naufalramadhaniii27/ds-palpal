@@ -1773,10 +1773,9 @@
     "dmgRoll",
     "eqOn",
     "rich",
-    "senseList",
-    "twoRoll"
+    "senseList"
    ],
-   "count": 6
+   "count": 5
   },
   {
    "from": "app/06a-logic-ui-registry.js",
@@ -1882,11 +1881,9 @@
     "dmgShow",
     "eqInvOf",
     "eqOn",
-    "rich",
-    "rowProps",
-    "twoRoll"
+    "rich"
    ],
-   "count": 11
+   "count": 9
   },
   {
    "from": "app/08b-ui-render-summaries-actions.js",
@@ -1894,9 +1891,11 @@
    "import": false,
    "names": [
     "fill",
-    "richP"
+    "richP",
+    "rowProps",
+    "twoRoll"
    ],
-   "count": 2
+   "count": 4
   },
   {
    "from": "app/08b-ui-render-summaries-actions.js",
@@ -2401,10 +2400,9 @@
     "invAt",
     "itemHtml",
     "qtyCtl",
-    "rich",
-    "twoRoll"
+    "rich"
    ],
-   "count": 11
+   "count": 10
   },
   {
    "from": "app/13b-ui-detail-spell-targets-render.js",
@@ -2413,9 +2411,10 @@
    "names": [
     "fill",
     "richB",
-    "richP"
+    "richP",
+    "twoRoll"
    ],
-   "count": 3
+   "count": 4
   },
   {
    "from": "app/13b-ui-detail-spell-targets-render.js",
@@ -5387,10 +5386,18 @@
     "atkOn",
     "clamp",
     "dmgMore",
-    "dmgShow",
+    "dmgShow"
+   ],
+   "count": 4
+  },
+  {
+   "from": "app/34c-ui-experience-journal-combat-view.js",
+   "to": "app/06-logic-derivation.js",
+   "import": false,
+   "names": [
     "twoRoll"
    ],
-   "count": 5
+   "count": 1
   },
   {
    "from": "app/34c-ui-experience-journal-combat-view.js",
@@ -5609,10 +5616,9 @@
     "dmgMore",
     "dmgRoll",
     "dmgShow",
-    "rich",
-    "rowProps"
+    "rich"
    ],
-   "count": 6
+   "count": 5
   },
   {
    "from": "app/35-ui-combo.js",
@@ -5620,9 +5626,10 @@
    "import": true,
    "names": [
     "derive",
-    "fill"
+    "fill",
+    "rowProps"
    ],
-   "count": 2
+   "count": 3
   },
   {
    "from": "app/35-ui-combo.js",
@@ -5808,10 +5815,9 @@
     "dmgShow",
     "eqOn",
     "fmtW",
-    "senseList",
-    "twoTxt"
+    "senseList"
    ],
-   "count": 7
+   "count": 6
   },
   {
    "from": "app/36-ui-printable-sheet.js",
@@ -5819,9 +5825,10 @@
    "import": true,
    "names": [
     "fill",
-    "richB"
+    "richB",
+    "twoTxt"
    ],
-   "count": 2
+   "count": 3
   },
   {
    "from": "app/36-ui-printable-sheet.js",
@@ -5961,10 +5968,9 @@
     "dmgRoll",
     "dmgShow",
     "eqOn",
-    "senseList",
-    "twoTxt"
+    "senseList"
    ],
-   "count": 6
+   "count": 5
   },
   {
    "from": "app/37a-ui-pdf-model.js",
@@ -5973,9 +5979,10 @@
    "names": [
     "__set_D",
     "derive",
-    "fill"
+    "fill",
+    "twoTxt"
    ],
-   "count": 3
+   "count": 4
   },
   {
    "from": "app/37a-ui-pdf-model.js",
@@ -7480,17 +7487,18 @@
    "to": "app/05-logic-helpers.js",
    "import": true,
    "names": [
-    "dmgRoll",
-    "twoRoll"
+    "dmgRoll"
    ],
-   "count": 2
+   "count": 1
   },
   {
    "from": "app/51-ui-table-help.js",
    "to": "app/06-logic-derivation.js",
    "import": true,
-   "names": [],
-   "count": 0
+   "names": [
+    "twoRoll"
+   ],
+   "count": 1
   },
   {
    "from": "app/51-ui-table-help.js",

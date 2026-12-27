@@ -70,7 +70,7 @@ CASE = r"""async ([lab,rs,cls,sub,lv,sp,bg,mc,inv])=>{
   C.skills.forEach((s,i)=>{ sh.skill[s.n]=tx(q('#skills [data-bd="sk-'+i+'"]')); });
   sh.ac=String(Dx.ac);/* the tile animates its digits */ sh.init=tx(q('#tiles [data-bd="init"] .v')); sh.pb=tx(q('#tiles [data-bd="pb"] .v'));
   sh.speed=tx(q('#tiles [data-bd="speed"] .v')); sh.passive=tx(q('[data-bd="pas-per"]')); sh.hpmax=tx(q('#hpMax [data-bd="hp"]'));
-  document.querySelectorAll('#actBody .arow').forEach(row=>{ const h=row.querySelector('[data-bd^="ah-"]'), d=row.querySelector('[data-bd^="ad-"]'), n=row.querySelector('.an .tx');
+  document.querySelectorAll('#actBody .arow').forEach(row=>{ const h=row.querySelector('[data-bd^="ah-"]'), d=row.querySelector('.abox[data-bd^="ad-"]'), n=row.querySelector('.an .tx');
     if(h) sh.atk.push([tx(n),tx(h),tx(d)]); else if(row.classList.contains('xd')) sh.xd.push([tx(n), tx(row.querySelectorAll('.abox')[1])]); });
   document.querySelectorAll('[data-bd^="spdc"]').forEach((e,i)=>{ const a=document.querySelectorAll('[data-bd^="spatk"]')[i]; sh.sc.push([tx(e.querySelector('b')),tx(a&&a.querySelector('b'))]); });
   sh.slots=tx(q('.sp-slots'));
