@@ -5,7 +5,7 @@
 import {ABK,ABN} from "./02-data-default-character.js";
 import {gName} from "./03-data-glossary.js";
 import {C,DEF,S,__set_C,__set_S,clsLv} from "./04-logic-storage.js";
-import {atkOn,dmgRoll,dmgShow,eqOn,num,senseList,sg} from "./05-logic-helpers.js";
+import {atkOn,dmgRoll,dmgShow,eqOn,num,senseList,sg,twoTxt} from "./05-logic-helpers.js";
 import {D,__set_D,derive,fill} from "./06-logic-derivation.js";
 import {env} from "./00-env.js";
 import {langText} from "./08-ui-render-sheet-and-actions.js";
@@ -62,7 +62,7 @@ function pxHitDice(){ const R=(D.res||[]).filter((r) =>{ return r.k==="hd"||/^hd
 /* the page has room for a few attacks: an Unarmed Strike without dice (1 + Strength) comes after the weapons */
 function pxPlainFist(a){ return a.n==="Unarmed Strike"&&!/d\d/.test(String(a.die||""))?1:0; }
 function pxWeapons(){ return (C.attacks||[]).map((a,i) =>{ return [a,i]; }).filter((x) =>{ return atkOn(x[0]); }).sort((p,q) =>{ return pxPlainFist(p[0])-pxPlainFist(q[0]); }).map((x) =>{
-  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:(d.x?dmgRoll(d):dmgShow(d.dmg||""))+(a.type?" "+a.type:""), a:a}; }); }
+  const a=x[0], d=D.atk[x[1]]||{}; return {n:cuNm("a:"+a.n,a.n), hit:d.dc!=null?"DC "+d.dc:sg(num(d.hit,0)), dmg:(d.x?dmgRoll(d):dmgShow(d.dmg||""))+(a.type?" "+a.type:""), two:twoTxt(d), a:a}; }); }
 /* the attack note as printed: no sheet help ("set ... in the builder"), no bonus of +0, and a sentence said twice is said once */
 function pxNoteClean(t){ const seen={}, out=[];
   String(t||"").split(/(?<=\.)\s+/).forEach((x) =>{ const k=x.trim(); if(!k) return;
@@ -71,7 +71,7 @@ function pxNoteClean(t){ const seen={}, out=[];
   return out.join(" "); }
 /* one cantrip through two weapons says its rule once: the later rows keep only their range */
 function pxAtkNotes(W){ const said={}; return W.filter((w) =>{ return w.a.m||w.a.note||w.a.range; }).map((w) =>{ const nt=pxNoteClean(w.a.note), k=w.a.sp&&w.a.sp+nt, again=k&&said[k]; if(k) said[k]=1;
-  return "**"+w.n+".** "+[w.a.range,again?"":nt].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
+  return "**"+w.n+".** "+[w.a.range,w.two,again?"":nt].filter(Boolean).join(". ")+(w.a.m?" {{Mastery: "+w.a.m+"}}":""); }); }
 /* the rows the Actions tab shows under the weapons: extra damage (Sneak Attack, Divine Smite, Breath Weapon), save cantrips, active modes, once-per-turn dice */
 function pxXdNotes(){ const noIco=(h) =>{ return pxPlain(String(h||"").replace(/<svg[\s\S]*?<\/svg>/g,"")); };
   const xd=(C.xdmg||[]).map((x) =>{ return "**"+pxPlain(x.n)+".** "+[String(x.dmg||"")+(x.type?" "+x.type:""),x.save?x.save+" save, DC "+x.dc:""].filter(Boolean).join(", "); });
@@ -139,7 +139,8 @@ function pxAllies(n){ const sec=[["Organizations",n.org],["Allies",n.allies],["E
   if(sec.length===1&&sec[0][0]==="Allies") return pxPars(n.allies);
   return sec.reduce((out,x,i) =>{ return out.concat(i?[""]:[],["# "+x[0]],pxPars(x[1])); },[]); }
 function pxNotesTail(n){ const who=[["Gender",n.ch_gender],["Faith",n.ch_faith]].filter((x) =>{ return String(x[1]||"").trim(); }).map((x) =>{ return "**"+x[0]+".** "+pxLine(x[1]); });
-  const ses=pxPars(n.session||""); return (who.length?["","# Details"].concat(who):[]).concat(ses.length?["","# Notes"].concat(ses):[]); }
+  const more=[["Notes",n.session],["Other",n.other]].map((x) =>{ const p=pxPars(x[1]||""); return p.length?["","# "+x[0]].concat(p):[]; });
+  return (who.length?["","# Details"].concat(who):[]).concat(more[0],more[1]); }
 function pxBackstory(ed){ return pxBackstoryMain(ed).concat(pxNotesTail(S.notes||{})); }
 function pxBackstoryMain(ed){ const n=S.notes||{}, out=pxPars(n.backstory||"");
   const pers=[["Personality",n.personality],["Ideals",n.ideal],["Bonds",n.bond],["Flaws",n.flaw],["Appearance",n.appearance]].filter((x) =>{ return String(x[1]||"").trim(); });

@@ -1771,10 +1771,12 @@
    "names": [
     "clamp",
     "dmgRoll",
+    "eqOn",
     "rich",
-    "senseList"
+    "senseList",
+    "twoRoll"
    ],
-   "count": 4
+   "count": 6
   },
   {
    "from": "app/06a-logic-ui-registry.js",
@@ -1880,9 +1882,11 @@
     "dmgShow",
     "eqInvOf",
     "eqOn",
-    "rich"
+    "rich",
+    "rowProps",
+    "twoRoll"
    ],
-   "count": 9
+   "count": 11
   },
   {
    "from": "app/08b-ui-render-summaries-actions.js",
@@ -2397,9 +2401,10 @@
     "invAt",
     "itemHtml",
     "qtyCtl",
-    "rich"
+    "rich",
+    "twoRoll"
    ],
-   "count": 10
+   "count": 11
   },
   {
    "from": "app/13b-ui-detail-spell-targets-render.js",
@@ -5382,9 +5387,10 @@
     "atkOn",
     "clamp",
     "dmgMore",
-    "dmgShow"
+    "dmgShow",
+    "twoRoll"
    ],
-   "count": 4
+   "count": 5
   },
   {
    "from": "app/34c-ui-experience-journal-combat-view.js",
@@ -5603,9 +5609,10 @@
     "dmgMore",
     "dmgRoll",
     "dmgShow",
-    "rich"
+    "rich",
+    "rowProps"
    ],
-   "count": 5
+   "count": 6
   },
   {
    "from": "app/35-ui-combo.js",
@@ -5801,9 +5808,10 @@
     "dmgShow",
     "eqOn",
     "fmtW",
-    "senseList"
+    "senseList",
+    "twoTxt"
    ],
-   "count": 6
+   "count": 7
   },
   {
    "from": "app/36-ui-printable-sheet.js",
@@ -5953,9 +5961,10 @@
     "dmgRoll",
     "dmgShow",
     "eqOn",
-    "senseList"
+    "senseList",
+    "twoTxt"
    ],
-   "count": 5
+   "count": 6
   },
   {
    "from": "app/37a-ui-pdf-model.js",
@@ -7471,9 +7480,10 @@
    "to": "app/05-logic-helpers.js",
    "import": true,
    "names": [
-    "dmgRoll"
+    "dmgRoll",
+    "twoRoll"
    ],
-   "count": 1
+   "count": 2
   },
   {
    "from": "app/51-ui-table-help.js",

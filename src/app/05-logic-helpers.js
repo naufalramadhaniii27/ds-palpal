@@ -17,6 +17,11 @@ export function dmgShow(t){ const m=/^(\d+)([+\u2212-])(\d+)$/.exec(String(t)); 
 /* dice that join every hit of an attack row (D.atk[i].x: a cantrip cast through the weapon): as shown "+1d6 Radiant", and the whole roll "1d8+4+1d6" for the dice buttons */
 export function dmgMore(d){ return (d&&d.x||[]).map((q) =>{ return "+"+q.d+(q.t?" "+q.t:""); }).join(" "); }
 export function dmgRoll(d){ return [dmgShow(d.dmg)].concat((d.x||[]).map((q) =>{ return q.d; })).join("+"); }
+/* Versatile with two hands (D.atk[i].v2): the whole roll "1d8+4", and the words around it */
+export function twoRoll(d){ return d&&d.v2?dmgRoll({dmg:d.v2,x:d.x}):""; }
+export function twoTxt(d){ return d&&d.v2?"Two hands "+twoRoll(d):""; }
+/* the properties of an attack row, one by one; Versatile shows its dice with your bonus */
+export function rowProps(a,d){ return String(a.sub||"").split(/\s*[,\u2022]\s*/).filter(Boolean).map((t) =>{ return d&&d.v2&&/^Versatile/.test(t)?twoTxt(d):t; }); }
 export function dmgAt(d){ return d&&d.x?' data-dmg="'+esc(dmgRoll(d))+'"':""; }
 export function sg(n){return (n>=0?"+":"\u2212")+Math.abs(n)}
 export function num(v,d){ const n=parseFloat(v); return isNaN(n)?(d||0):n; }
